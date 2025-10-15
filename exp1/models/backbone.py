@@ -24,6 +24,7 @@ class backbone(nn.Module):
         self.config_path = config_path
         self.weight_path = weight_path
         self.device = device
+        self.backbone_feature_shape = self.output_shape()
         self.config_list = []
         self.weight_list = nn.ModuleList()  # 使用 ModuleList 注册模型
         for config, weight in zip(config_path, weight_path):
@@ -69,7 +70,27 @@ class backbone(nn.Module):
             os.makedirs(self.save_dir, exist_ok=True)
         else:
             self.save_dir = None
+    def output_shape(self):
+        patch_size = 16
+        desired_sizes = [(56, 56), (28, 28), (14, 14), (7, 7)]
+        stride_sequence = [4, 8, 16, 32]
 
+        hidden_size = 0
+        if self.config_list:
+            hidden_size = getattr(self.config_list[0]["config"], "hidden_size", 0)
+
+        backbone_feature_shape: Dict[str, Dict[str, Any]] = {}
+        for idx, spatial_size in enumerate(desired_sizes):
+            stride = stride_sequence[idx] if idx < len(stride_sequence) else stride_sequence[-1]
+            level_name = f"stage{idx + 1}"
+            backbone_feature_shape[level_name] = {
+                "channels": hidden_size,
+                "stride": stride,
+                "patch_size": patch_size,
+                "spatial_size": spatial_size,
+            }
+        return backbone_feature_shape
+    
     def forward(self, inputs):
         """
         inputs: 可以是 processor 返回的 dict（含 pixel_values）或直接的 image tensor (B,C,H,W)
