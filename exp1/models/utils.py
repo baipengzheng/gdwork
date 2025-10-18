@@ -248,6 +248,7 @@ class FeatureMapDataset(Dataset):
             return None
 
     def __getitem__(self, index: int) -> dict:
+        # 内部顺序  loader 中 shullt
         if index < len(self.seg_list):
             # segmentation
             img_path,image, mask = self.seg_list[index]
@@ -288,3 +289,96 @@ class FeatureMapDataset(Dataset):
                 "label": label,
                 "box": boxes_tensor,
             }
+
+    def collate_fn(self, batch: list) -> dict:
+        """
+        Collate function to be used with DataLoader.
+        Produces a dict with keys expected by the training loop: 'images' and 'masks'.
+
+        - If dataset.process (AutoImageProcessor) was used, items' 'image' may be a dict
+          containing 'pixel_values' (batch of tensors) or a single tensor. Handle both.
+        - Masks may be None for detection samples; create a tensor of zeros for those.
+        - Preserve other fields in lists (featuresmap, cls_token, label, box) for custom use.
+        """
+        images = []
+        masks = []
+        featuresmap = []
+        cls_tokens = []
+        labels = []
+        boxes = []
+
+        for item in batch:
+            img = item.get("image")
+            # AutoImageProcessor returns a BatchEncoding-like dict with 'pixel_values'
+            if isinstance(img, dict) and "pixel_values" in img:
+                # pixel_values may be a tensor or list; take first if batch element
+                pv = img["pixel_values"]
+                if isinstance(pv, list):
+                    pv = pv[0]
+                images.append(pv)
+            else:
+                images.append(img)
+
+            m = item.get("mask")
+            if m is None:
+                # placeholder single-channel zero mask with no spatial dims info
+                # try to infer from image if tensor shape present
+                if isinstance(images[-1], torch.Tensor) and images[-1].ndim >= 2:
+                    # if image is (C,H,W) or (1,C,H,W) etc.
+                    t = images[-1]
+                    # handle (C,H,W) or (B,C,H,W)
+                    if t.ndim == 3:
+                        H, W = t.shape[1], t.shape[2]
+                    elif t.ndim == 4:
+                        H, W = t.shape[-2], t.shape[-1]
+                    else:
+                        H, W = 1, 1
+                else:
+                    H, W = 1, 1
+                masks.append(torch.zeros((1, H, W), dtype=torch.int64))
+            else:
+                # ensure mask is a tensor of shape (1,H,W)
+                if isinstance(m, np.ndarray):
+                    masks.append(torch.from_numpy(m.astype(np.int64)).unsqueeze(0))
+                elif isinstance(m, torch.Tensor):
+                    if m.ndim == 2:
+                        masks.append(m.unsqueeze(0).to(torch.int64))
+                    elif m.ndim == 3:
+                        masks.append(m.to(torch.int64))
+                    else:
+                        masks.append(m.view(1, *m.shape[-2:]).to(torch.int64))
+                else:
+                    masks.append(torch.zeros((1, 1, 1), dtype=torch.int64))
+
+            featuresmap.append(item.get("featuresmap"))
+            cls_tokens.append(item.get("cls_token"))
+            labels.append(item.get("label"))
+            boxes.append(item.get("box"))
+
+        # stack images: they may be tensors already (C,H,W) or processed dicts
+        # try stacking directly; caller should set DataLoader.batch_size appropriately
+        try:
+            images_tensor = torch.stack(images, dim=0)
+        except Exception:
+            # fallback: convert list of pil tensors to float tensors then stack
+            imgs = []
+            for im in images:
+                if isinstance(im, torch.Tensor):
+                    imgs.append(im)
+                elif isinstance(im, np.ndarray):
+                    imgs.append(torch.from_numpy(im).float())
+                else:
+                    # unknown type -> try to convert via pil_to_tensor
+                    imgs.append(pil_to_tensor(im))
+            images_tensor = torch.stack(imgs, dim=0)
+
+        masks_tensor = torch.stack(masks, dim=0)
+
+        return {
+            "images": images_tensor,
+            "masks": masks_tensor,
+            "featuresmap": featuresmap,
+            "cls_token": cls_tokens,
+            "labels": labels,
+            "boxes": boxes,
+        }

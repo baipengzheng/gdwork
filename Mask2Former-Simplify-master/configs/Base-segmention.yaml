@@ -1,8 +1,9 @@
 MODEL:
   BACKBONE: 
-    TYPE: 'swin' # 'resnet' or 'swin'
+    TYPE: 'clod' # 'resnet' or 'swin' new hot or cold
   PRETRAINED_WEIGHTS: 
-  IS_TRAINING: True    
+  IS_TRAINING: True 
+  # old backbones config   
   RESNETS:
     DEPTH: 50
     STEM_OUT_CHANNELS: 64
@@ -27,15 +28,16 @@ MODEL:
     PRETRAIN_IMG_SIZE: 384
     USE_CHECKPOINT: False
     OUT_FEATURES: ["res2", "res3", "res4", "res5"]
+  #
 DATASETS:
-  TRAIN: 'dataset/training.odgt'
-  VALID: 'dataset/validation.odgt'
-  ROOT_DIR: 'nuImages/ImageData/nuimages-v1.0-all-samples/'
-  PIXEL_MEAN: [0.485, 0.456, 0.406]
-  PIXEL_STD: [0.229, 0.224, 0.225]
+  TRAIN: 'dataset/training.odgt' # 训练集路径
+  VALID: 'dataset/validation.odgt' # 验证集路径
+  ROOT_DIR: 'nuImages/ImageData/nuimages-v1.0-all-samples/' #  图像根目录
+  PIXEL_MEAN: [0.485, 0.456, 0.406] # 均值归一化
+  PIXEL_STD: [0.229, 0.224, 0.225] # 标准差归一化
 
 SOLVER:
-  IMS_PER_BATCH: 16
+  IMS_PER_BATCH: 16 # 每次迭代的图像数量
   BASE_LR: 0.0001
   MAX_ITER: 160000
   WARMUP_FACTOR: 1.0
