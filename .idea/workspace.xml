@@ -1,0 +1,224 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="AutoImportSettings">
+    <option name="autoReloadType" value="SELECTIVE" />
+  </component>
+  <component name="ChangeListManager">
+    <list default="true" id="8eb48c99-2173-487e-bb3b-b85b3c04ad62" name="Changes" comment="">
+      <change afterPath="$PROJECT_DIR$/exp1/models/saved_features/000000_task2.pt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/exp1/models/saved_features/00000_rotate0_task1.pt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/Mask2Former-Simplify-master/main.py" beforeDir="false" afterPath="$PROJECT_DIR$/Mask2Former-Simplify-master/main.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/Mask2Former-Simplify-master/modeling/pixel_decoder/ops/build/lib.linux-x86_64-3.10/functions/ms_deform_attn_func.py" beforeDir="false" afterPath="$PROJECT_DIR$/Mask2Former-Simplify-master/modeling/pixel_decoder/ops/build/lib.linux-x86_64-3.10/functions/ms_deform_attn_func.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/Mask2Former-Simplify-master/readme.md" beforeDir="false" afterPath="$PROJECT_DIR$/Mask2Former-Simplify-master/readme.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/Mask2Former-Simplify-master/requirements.txt" beforeDir="false" afterPath="$PROJECT_DIR$/Mask2Former-Simplify-master/requirements.txt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/exp1/models/backbone.py" beforeDir="false" afterPath="$PROJECT_DIR$/exp1/models/backbone.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/exp1/models/load_save_feature_map.py" beforeDir="false" afterPath="$PROJECT_DIR$/exp1/models/load_save_feature_map.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/exp1/models/one_stage_train.py" beforeDir="false" afterPath="$PROJECT_DIR$/exp1/models/one_stage_train.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/exp1/models/saved_features/backbone_0/000000_tasktensor([2])_backbone0.pt" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/exp1/models/saved_features/backbone_0/00000_rotate0_tasktensor([1])_backbone0.pt" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/exp1/models/test.py" beforeDir="false" afterPath="$PROJECT_DIR$/exp1/models/test.py" afterDir="false" />
+    </list>
+    <option name="SHOW_DIALOG" value="false" />
+    <option name="HIGHLIGHT_CONFLICTS" value="true" />
+    <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
+    <option name="LAST_RESOLUTION" value="IGNORE" />
+  </component>
+  <component name="FileTemplateManagerImpl">
+    <option name="RECENT_TEMPLATES">
+      <list>
+        <option value="Python Script" />
+      </list>
+    </option>
+  </component>
+  <component name="Git.Settings">
+    <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
+  </component>
+  <component name="ProjectColorInfo">{
+  &quot;associatedIndex&quot;: 5
+}</component>
+  <component name="ProjectId" id="33agLlQIU5MswJ9UECF5dBht17m" />
+  <component name="ProjectViewState">
+    <option name="hideEmptyMiddlePackages" value="true" />
+    <option name="showLibraryContents" value="true" />
+  </component>
+  <component name="PropertiesComponent"><![CDATA[{
+  "keyToString": {
+    "Python.backbone.executor": "Run",
+    "Python.dataProcess.executor": "Run",
+    "Python.load.executor": "Run",
+    "Python.one_stage_train.executor": "Run",
+    "Python.test.executor": "Run",
+    "Python.torch_hub_load_emb.executor": "Run",
+    "Python.train_small.executor": "Run",
+    "RunOnceActivity.ShowReadmeOnStart": "true",
+    "git-widget-placeholder": "main",
+    "last_opened_file_path": "D:/study/graduation_work/gdexp1/exp1/models/saved_features",
+    "node.js.detected.package.eslint": "true",
+    "node.js.detected.package.tslint": "true",
+    "node.js.selected.package.eslint": "(autodetect)",
+    "node.js.selected.package.tslint": "(autodetect)",
+    "nodejs_package_manager_path": "npm",
+    "settings.editor.selected.configurable": "com.jetbrains.python.configuration.PyActiveSdkModuleConfigurable",
+    "vue.rearranger.settings.migration": "true"
+  }
+}]]></component>
+  <component name="RecentsManager">
+    <key name="CopyFile.RECENT_KEYS">
+      <recent name="D:\study\graduation_work\gdexp1\exp1\models\saved_features" />
+      <recent name="D:\study\graduation_work\gdexp1\exp1\data\seg_data" />
+      <recent name="D:\study\graduation_work\gdexp1\exp1\data\detect_data" />
+      <recent name="D:\study\graduation_work\gdexp1\exp1\weights\7B" />
+      <recent name="D:\study\graduation_work\gdexp1\exp1\weights\vit" />
+    </key>
+    <key name="MoveFile.RECENT_KEYS">
+      <recent name="D:\study\graduation_work\gdexp1\exp1" />
+    </key>
+  </component>
+  <component name="RunManager" selected="Python.test">
+    <configuration name="backbone" type="PythonConfigurationType" factoryName="Python" temporary="true" nameIsGenerated="true">
+      <module name="gdexp1" />
+      <option name="ENV_FILES" value="" />
+      <option name="INTERPRETER_OPTIONS" value="" />
+      <option name="PARENT_ENVS" value="true" />
+      <envs>
+        <env name="PYTHONUNBUFFERED" value="1" />
+      </envs>
+      <option name="SDK_HOME" value="" />
+      <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/exp1/models" />
+      <option name="IS_MODULE_SDK" value="true" />
+      <option name="ADD_CONTENT_ROOTS" value="true" />
+      <option name="ADD_SOURCE_ROOTS" value="true" />
+      <EXTENSION ID="PythonCoverageRunConfigurationExtension" runner="coverage.py" />
+      <option name="SCRIPT_NAME" value="$PROJECT_DIR$/exp1/models/backbone.py" />
+      <option name="PARAMETERS" value="" />
+      <option name="SHOW_COMMAND_LINE" value="false" />
+      <option name="EMULATE_TERMINAL" value="false" />
+      <option name="MODULE_MODE" value="false" />
+      <option name="REDIRECT_INPUT" value="false" />
+      <option name="INPUT_FILE" value="" />
+      <method v="2" />
+    </configuration>
+    <configuration name="one_stage_train" type="PythonConfigurationType" factoryName="Python" temporary="true" nameIsGenerated="true">
+      <module name="gdexp1" />
+      <option name="ENV_FILES" value="" />
+      <option name="INTERPRETER_OPTIONS" value="" />
+      <option name="PARENT_ENVS" value="true" />
+      <envs>
+        <env name="PYTHONUNBUFFERED" value="1" />
+      </envs>
+      <option name="SDK_HOME" value="" />
+      <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/exp1/models" />
+      <option name="IS_MODULE_SDK" value="true" />
+      <option name="ADD_CONTENT_ROOTS" value="true" />
+      <option name="ADD_SOURCE_ROOTS" value="true" />
+      <EXTENSION ID="PythonCoverageRunConfigurationExtension" runner="coverage.py" />
+      <option name="SCRIPT_NAME" value="$PROJECT_DIR$/exp1/models/one_stage_train.py" />
+      <option name="PARAMETERS" value="" />
+      <option name="SHOW_COMMAND_LINE" value="false" />
+      <option name="EMULATE_TERMINAL" value="false" />
+      <option name="MODULE_MODE" value="false" />
+      <option name="REDIRECT_INPUT" value="false" />
+      <option name="INPUT_FILE" value="" />
+      <method v="2" />
+    </configuration>
+    <configuration name="test" type="PythonConfigurationType" factoryName="Python" temporary="true" nameIsGenerated="true">
+      <module name="gdexp1" />
+      <option name="ENV_FILES" value="" />
+      <option name="INTERPRETER_OPTIONS" value="" />
+      <option name="PARENT_ENVS" value="true" />
+      <envs>
+        <env name="PYTHONUNBUFFERED" value="1" />
+      </envs>
+      <option name="SDK_HOME" value="" />
+      <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/exp1/models" />
+      <option name="IS_MODULE_SDK" value="true" />
+      <option name="ADD_CONTENT_ROOTS" value="true" />
+      <option name="ADD_SOURCE_ROOTS" value="true" />
+      <EXTENSION ID="PythonCoverageRunConfigurationExtension" runner="coverage.py" />
+      <option name="SCRIPT_NAME" value="$PROJECT_DIR$/exp1/models/test.py" />
+      <option name="PARAMETERS" value="" />
+      <option name="SHOW_COMMAND_LINE" value="false" />
+      <option name="EMULATE_TERMINAL" value="false" />
+      <option name="MODULE_MODE" value="false" />
+      <option name="REDIRECT_INPUT" value="false" />
+      <option name="INPUT_FILE" value="" />
+      <method v="2" />
+    </configuration>
+    <configuration name="train_small" type="PythonConfigurationType" factoryName="Python" temporary="true" nameIsGenerated="true">
+      <module name="gdexp1" />
+      <option name="ENV_FILES" value="" />
+      <option name="INTERPRETER_OPTIONS" value="" />
+      <option name="PARENT_ENVS" value="true" />
+      <envs>
+        <env name="PYTHONUNBUFFERED" value="1" />
+      </envs>
+      <option name="SDK_HOME" value="" />
+      <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/exp1" />
+      <option name="IS_MODULE_SDK" value="true" />
+      <option name="ADD_CONTENT_ROOTS" value="true" />
+      <option name="ADD_SOURCE_ROOTS" value="true" />
+      <EXTENSION ID="PythonCoverageRunConfigurationExtension" runner="coverage.py" />
+      <option name="SCRIPT_NAME" value="$PROJECT_DIR$/exp1/train_small.py" />
+      <option name="PARAMETERS" value="" />
+      <option name="SHOW_COMMAND_LINE" value="false" />
+      <option name="EMULATE_TERMINAL" value="false" />
+      <option name="MODULE_MODE" value="false" />
+      <option name="REDIRECT_INPUT" value="false" />
+      <option name="INPUT_FILE" value="" />
+      <method v="2" />
+    </configuration>
+    <recent_temporary>
+      <list>
+        <item itemvalue="Python.test" />
+        <item itemvalue="Python.one_stage_train" />
+        <item itemvalue="Python.backbone" />
+        <item itemvalue="Python.train_small" />
+      </list>
+    </recent_temporary>
+  </component>
+  <component name="SharedIndexes">
+    <attachedChunks>
+      <set>
+        <option value="bundled-js-predefined-1d06a55b98c1-0b3e54e931b4-JavaScript-PY-241.18034.82" />
+        <option value="bundled-python-sdk-975db3bf15a3-2767605e8bc2-com.jetbrains.pycharm.pro.sharedIndexes.bundled-PY-241.18034.82" />
+      </set>
+    </attachedChunks>
+  </component>
+  <component name="SpellCheckerSettings" RuntimeDictionaries="0" Folders="0" CustomDictionaries="0" DefaultDictionary="application-level" UseSingleDictionary="true" transferred="true" />
+  <component name="TaskManager">
+    <task active="true" id="Default" summary="Default task">
+      <changelist id="8eb48c99-2173-487e-bb3b-b85b3c04ad62" name="Changes" comment="" />
+      <created>1759560542340</created>
+      <option name="number" value="Default" />
+      <option name="presentableId" value="Default" />
+      <updated>1759560542340</updated>
+      <workItem from="1759560543342" duration="10822000" />
+      <workItem from="1759660820138" duration="25000" />
+      <workItem from="1759661153816" duration="4314000" />
+      <workItem from="1759718932015" duration="3272000" />
+      <workItem from="1759900178825" duration="1564000" />
+      <workItem from="1759908045102" duration="4624000" />
+      <workItem from="1759914180317" duration="653000" />
+      <workItem from="1759914998093" duration="1042000" />
+      <workItem from="1760107118100" duration="1813000" />
+      <workItem from="1760237695120" duration="624000" />
+      <workItem from="1760240980397" duration="3723000" />
+      <workItem from="1760259815893" duration="1303000" />
+      <workItem from="1760849810635" duration="4565000" />
+      <workItem from="1760968836471" duration="3412000" />
+    </task>
+    <servers />
+  </component>
+  <component name="TypeScriptGeneratedFilesManager">
+    <option name="version" value="3" />
+  </component>
+  <component name="com.intellij.coverage.CoverageDataManagerImpl">
+    <SUITE FILE_PATH="coverage/gdexp1$one_stage_train.coverage" NAME="one_stage_train Coverage Results" MODIFIED="1760971206064" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$/exp1/models" />
+    <SUITE FILE_PATH="coverage/gdexp1$torch_hub_load_emb.coverage" NAME="torch_hub_load_emb Coverage Results" MODIFIED="1759573061365" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$/exp1" />
+    <SUITE FILE_PATH="coverage/gdexp1$dataProcess.coverage" NAME="dataProcess Coverage Results" MODIFIED="1760107527974" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$/exp1/models" />
+    <SUITE FILE_PATH="coverage/gdexp1$test.coverage" NAME="test Coverage Results" MODIFIED="1760972253162" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$/exp1/models" />
+    <SUITE FILE_PATH="coverage/gdexp1$load.coverage" NAME="load Coverage Results" MODIFIED="1759721604892" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$/exp1" />
+    <SUITE FILE_PATH="coverage/gdexp1$backbone.coverage" NAME="backbone Coverage Results" MODIFIED="1760970949370" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$/exp1/models" />
+    <SUITE FILE_PATH="coverage/gdexp1$train_small.coverage" NAME="train_small Coverage Results" MODIFIED="1759563989944" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$/exp1" />
+  </component>
+</project>

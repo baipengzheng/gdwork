@@ -24,7 +24,6 @@ class backbone(nn.Module):
         self.config_path = config_path
         self.weight_path = weight_path
         self.device = device
-        self.backbone_feature_shape = self.output_shape()
         self.config_list = []
         self.weight_list = nn.ModuleList()  # 使用 ModuleList 注册模型
         for config, weight in zip(config_path, weight_path):
@@ -70,26 +69,8 @@ class backbone(nn.Module):
             os.makedirs(self.save_dir, exist_ok=True)
         else:
             self.save_dir = None
-    def output_shape(self):
-        patch_size = 16
-        desired_sizes = [(56, 56), (28, 28), (14, 14), (7, 7)]
-        stride_sequence = [4, 8, 16, 32]
 
-        hidden_size = 0
-        if self.config_list:
-            hidden_size = getattr(self.config_list[0]["config"], "hidden_size", 0)
 
-        backbone_feature_shape: Dict[str, Dict[str, Any]] = {}
-        for idx, spatial_size in enumerate(desired_sizes):
-            stride = stride_sequence[idx] if idx < len(stride_sequence) else stride_sequence[-1]
-            level_name = f"stage{idx + 1}"
-            backbone_feature_shape[level_name] = {
-                "channels": hidden_size,
-                "stride": stride,
-                "patch_size": patch_size,
-                "spatial_size": spatial_size,
-            }
-        return backbone_feature_shape
     
     def forward(self, inputs):
         """
@@ -136,54 +117,36 @@ class backbone(nn.Module):
 
 
 def extract_vit_features(outputs, inputs, config, num_select: int = 4,
-                         selected_relative_idxs: Optional[List[int]] = None):
+                         selected_relative_idxs: Optional[List[int]] = None,
+                         desired_sizes: Optional[List[tuple]] = None):
     """
-    从 HuggingFace model output 中抽取多层特征图与 cls_token。
-    Args:
-      outputs: model(..., output_hidden_states=True, return_dict=True) 的返回对象
-      inputs: processor 返回的 inputs dict（用于读取输入图像大小）
-      config: 模型 config（用于读取 patch_size）
-      num_select: 最多抽取多少个层（从尾部选择）
-      selected_relative_idxs: 可自定义层的相对索引列表（例如 [-1, -3, -6, -9]）
-    Returns:
-      dict {
-        "features": [ { "level_idx": int, "feat_map": Tensor(B, D, Hp, Wp), "Hp":int, "Wp":int }, ... ],
-        "cls_token": Tensor(B, D) or None,
-        "selected_idxs": list_of_indices
-      }
-    Notes:
-      - 若 outputs.hidden_states 不存在会抛错
-      - 兼容包含 cls token 或不含 cls token 的 ViT 输出
+    简化版：从 HuggingFace 输出中抽取至多 num_select 个多尺度特征图并返回 cls token。
+    选择策略：
+      1. 优先在 desired_sizes 中按顺序挑选存在于模型输出的空间尺寸；
+      2. 若不足，则从剩余可用空间尺寸按面积（H*W）从小到大补齐；
+      3. 最终对选中的特征按空间面积从小到大排序。
+    返回与原有接口兼容的 dict {"features": [...], "cls_token": ..., "selected_idxs": [...]}
     """
     if not hasattr(outputs, "hidden_states"):
         raise RuntimeError("outputs must contain hidden_states; call model with output_hidden_states=True")
 
-    hidden_states = outputs.hidden_states  # tuple/list of (B, L, D)
+    if desired_sizes is None:
+        desired_sizes = [(56, 56), (28, 28),(7, 7), (7, 7)]
+
+    hidden_states = outputs.hidden_states  # tuple/list of (B, L, D) or (B,D,H,W)
     num_hidden = len(hidden_states)
-    # 默认相对索引：从尾部挑 num_select 个层（靠近尾部的稀疏选择）
-    if selected_relative_idxs is None:
-        # 为设置则默认隔着选取
-        rel = [-1, -3, -5, -7]
-        selected_relative_idxs = rel[:num_select]
-    # normalize relative indexes to positive indices
-    sel_idxs = []
-    for ridx in selected_relative_idxs:
-        idx = num_hidden + ridx
-        sel_idxs.append(idx)
-    # image size 有点奇怪
+
+    # prepare helpers
     img_h = inputs['pixel_values'].shape[-2]
     img_w = inputs['pixel_values'].shape[-1]
 
-    # helper to infer Hp,Wp and whether it has cls token from a given token tensor length L
-    def infer_grid(L):
-        patch_size = getattr(config, "patch_size", None)
+    def infer_grid(L, patch_size=None):
         if patch_size is None:
-            patch_size = 16
-        if patch_size is not None:
-            Hp = img_h // patch_size
-            Wp = img_w // patch_size
-            has_cls = (L == Hp * Wp + 1)
-            return Hp, Wp, has_cls
+            patch_size = getattr(config, "patch_size", 16)
+        Hp = img_h // patch_size
+        Wp = img_w // patch_size
+        has_cls = (L == Hp * Wp + 1)
+        return Hp, Wp, has_cls
 
     def tokens_to_map(tokens: torch.Tensor, Hp: int, Wp: int, drop_cls: bool):
         # tokens: (B, L, D)
@@ -195,84 +158,73 @@ def extract_vit_features(outputs, inputs, config, num_select: int = 4,
         B, L, D = tokens.shape
         return tokens.permute(0, 2, 1).contiguous().view(B, D, Hp, Wp)
 
-    features = []
-    # use last_hidden_state to infer grid (best-effort)
-    print('shape', outputs.last_hidden_state.shape)
-
-    L = outputs.last_hidden_state.shape[1]
-    Hp, Wp, has_cls = infer_grid(L)
-
-    for idx in sel_idxs:
-        hs = hidden_states[idx]  # (B, L, D)
-        print('idx', idx)
-        print('hs_shape', hs.shape)
-        if hs.ndim == 4:
-            features.append({"level_idx": idx, "feat_map": hs, "Hp": hs.shape[-2], "Wp": hs.shape[-1]})
-            continue
-        try:
-            feat_map = tokens_to_map(hs, Hp, Wp, drop_cls=has_cls)
-        except Exception:
-            # fallback: try to infer per-layer
-            L_i = hs.shape[1]
-            Hp_i, Wp_i, has_cls_i = infer_grid(L_i)
-            feat_map = tokens_to_map(hs, Hp_i, Wp_i, drop_cls=has_cls_i)
-            # override Hp/Wp for reporting
-            features.append({"level_idx": idx, "feat_map": feat_map, "Hp": Hp_i, "Wp": Wp_i})
-            continue
-        features.append({"level_idx": idx, "feat_map": feat_map, "Hp": Hp, "Wp": Wp})
-
-    # cls token extraction (prefer last_hidden_state cls)
-    print('outputs.last_hidden_state.shape[1]', outputs.last_hidden_state.shape[1])
-    print('has_cls', has_cls)
-    if outputs.last_hidden_state.shape[1] == Hp * Wp + 1:
-        cls_token = outputs.last_hidden_state[:, 0, :].detach()
-        print('cls_token', cls_token)
-    else:
-        cls_token = None
-
-    # collect 4D hidden_states and map spatial size -> last index having that size
+    # 收集所有 4D hidden_states 的空间尺寸映射 (H,W) -> (idx, tensor)
     spatial_map = {}  # (H,W) -> (idx, tensor)
-    seq_map = []  # fallback list of (idx, tensor) for sequence tokens
-
     for idx, hs in enumerate(hidden_states):
         if isinstance(hs, torch.Tensor) and hs.ndim == 4:
             H = hs.shape[-2]
             W = hs.shape[-1]
-            # keep the last occurrence for each (H,W)
             spatial_map[(H, W)] = (idx, hs)
-        else:
-            seq_map.append((idx, hs))
 
-    # prefer explicitly the canonical pyramid sizes if present, otherwise take available unique sizes
-    desired_sizes = [(56, 56), (28, 28), (14, 14), (7, 7)]
-    selected = []
+    # 首先从 desired_sizes 中挑选存在的尺寸
+    selected_idxs = []
     for size in desired_sizes:
         if size in spatial_map:
-            selected.append(spatial_map[size][0])
+            selected_idxs.append(spatial_map[size][0])
+        if len(selected_idxs) >= num_select:
+            break
 
-    # if not enough, supplement with remaining unique sizes sorted by H desc
-    if len(selected) < num_select:
-        remaining = [v for k, v in sorted(spatial_map.items(), key=lambda x: -x[0][0])]  # sort by H desc
-        for idx, _ in remaining:
-            if idx not in selected:
-                selected.append(idx)
-            if len(selected) >= num_select:
+    # 若不足，从剩余 spatial_map 中按面积升序补齐
+    if len(selected_idxs) < num_select:
+        remaining = [(k, v[0]) for k, v in spatial_map.items() if v[0] not in selected_idxs]
+        remaining_sorted = sorted(remaining, key=lambda x: x[0][0] * x[0][1])  # 按 H*W
+        for (H, W), idx in remaining_sorted:
+            selected_idxs.append(idx)
+            if len(selected_idxs) >= num_select:
                 break
 
-    # as a final fallback, use last hidden layers (original relative idx behavior)
-    if len(selected) < num_select:
-        num_hidden = len(hidden_states)
-        rel = selected_relative_idxs if selected_relative_idxs is not None else [-1, -3, -5, -7]
-        for ridx in rel:
+    # 最终回退：若仍然没有任何 4D 输出，则尝试用相对索引挑选序列层（fallback）
+    if len(selected_idxs) == 0:
+        if selected_relative_idxs is None:
+            rel = [-1, -3, -5]
+            selected_relative_idxs = rel[:num_select]
+        for ridx in selected_relative_idxs:
             idx = num_hidden + ridx
-            if idx not in selected:
-                selected.append(idx)
-            if len(selected) >= num_select:
+            if 0 <= idx < num_hidden:
+                selected_idxs.append(idx)
+            if len(selected_idxs) >= num_select:
                 break
 
-    sel_idxs = selected[:num_select]
+    # 构建 features 列表：将每个选中的 idx 转为统一的 (B,D,Hp,Wp) 表示（若可能）
+    features = []
+    for idx in selected_idxs:
+        hs = hidden_states[idx]
+        if isinstance(hs, torch.Tensor) and hs.ndim == 4:
+            H = hs.shape[-2]
+            W = hs.shape[-1]
+            features.append({"level_idx": idx, "feat_map": hs, "Hp": H, "Wp": W})
+            continue
+        # 非 4D token 序列，尝试推断该层的 grid
+        L_i = hs.shape[1]
+        Hp_i, Wp_i, has_cls_i = infer_grid(L_i)
+        try:
+            feat_map = tokens_to_map(hs, Hp_i, Wp_i, drop_cls=has_cls_i)
+            features.append({"level_idx": idx, "feat_map": feat_map, "Hp": Hp_i, "Wp": Wp_i})
+        except Exception:
+            # 无法转换则跳过该层
+            continue
 
-    return {"features": features, "cls_token": cls_token, "selected_idxs": sel_idxs}
+    # 按空间面积从小到大排序 features
+    features = sorted(features, key=lambda x: x["Hp"] * x["Wp"])
+
+    # cls token 提取（使用 last_hidden_state 的第一个 token，如果长度匹配）
+    cls_token = outputs.last_hidden_state[:, 0, :].detach()
+   
+    sel_idxs_final = [f["level_idx"] for f in features][:num_select]
+    print('魔王',len(features))
+    for f in features:
+        print(f"Selected feature level idx: {f['level_idx']}, shape: {f['feat_map'].shape}")
+    return {"features": features[:num_select], "cls_token": cls_token, "selected_idxs": sel_idxs_final}
 
 
 if __name__ == "__main__":

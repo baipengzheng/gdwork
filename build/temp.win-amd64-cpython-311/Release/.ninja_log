@@ -1,0 +1,4 @@
+# ninja log v5
+0	14032	7825549658967697	D:/study/graduation_work/gdexp1/build/temp.win-amd64-cpython-311/Release/study/graduation_work/gdexp1/Mask2Former-Simplify-master/modeling/pixel_decoder/ops/src/cpu/ms_deform_attn_cpu.obj	40ec36275cdcc326
+24	25678	7825549775341273	D:/study/graduation_work/gdexp1/build/temp.win-amd64-cpython-311/Release/study/graduation_work/gdexp1/Mask2Former-Simplify-master/modeling/pixel_decoder/ops/src/vision.obj	357f576b979a729e
+30	42566	7825549941170039	D:/study/graduation_work/gdexp1/build/temp.win-amd64-cpython-311/Release/study/graduation_work/gdexp1/Mask2Former-Simplify-master/modeling/pixel_decoder/ops/src/cuda/ms_deform_attn_cuda.obj	32cc079da8a0dfd1

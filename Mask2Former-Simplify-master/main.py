@@ -3,7 +3,8 @@
 
 import argparse
 import os
-os.environ['CUDA_VISIBLE_DEVICES']='0'  # 
+
+os.environ['CUDA_VISIBLE_DEVICES'] = '0'  #
 
 from fvcore.common.config import CfgNode
 from configs.config import Config
@@ -16,11 +17,13 @@ from exp1.models.utils import *
 if torch.cuda.device_count() > 1:
     torch.distributed.init_process_group(backend='nccl')
 
+
 def user_scattered_collate(batch):
     data = [item['images'] for item in batch]
     masks = [item['masks'] for item in batch]
     out = {'images': torch.cat(data, dim=0), 'masks': torch.cat(masks, dim=0)}
     return out
+
 
 def get_args():
     # Use fixed configuration values instead of parsing command-line arguments.
@@ -49,10 +52,10 @@ def get_args():
     return cfg
 
 
-def train_my_dataset(detect_root_dir,detect_csv_path,detect_pt,seg_root_dir,seg_pt,processor_path):
+def train_my_dataset(detect_root_dir, detect_csv_path, detect_pt, seg_root_dir, seg_pt, processor_path):
     cfg = get_args()
     # 包括检测和分割的数据集，先加载完整数据集然后按 90/10 划分为训练/验证
-    full_dataset = FeatureMapDataset(detect_root_dir,detect_csv_path,detect_pt,seg_root_dir,seg_pt,processor_path)
+    full_dataset = FeatureMapDataset(detect_root_dir, detect_csv_path, detect_pt, seg_root_dir, seg_pt, processor_path)
     total_len = len(full_dataset)
     val_len = int(total_len * 0.1)
     train_len = total_len - val_len
@@ -81,7 +84,7 @@ def train_my_dataset(detect_root_dir,detect_csv_path,detect_pt,seg_root_dir,seg_
         drop_last=True,
         pin_memory=True,
         sampler=train_sampler)
-    
+
     # 验证集使用切分得到的 subset，batch_size 保持 1（或可改为 cfg.TRAIN.BATCH_SIZE）
     loader_eval = torch.utils.data.DataLoader(
         dataset_eval,
@@ -94,32 +97,33 @@ def train_my_dataset(detect_root_dir,detect_csv_path,detect_pt,seg_root_dir,seg_
     seg_model = MaskFormer(cfg)
     seg_model.train(train_sampler, loader_train, loader_eval, cfg.TRAIN.EPOCH)
 
+
 def train_nuimages():
     cfg = get_args()
-    dataset_train = NuImagesDataset(cfg.DATASETS.ROOT_DIR, cfg, version='v1.0-train') # v1.0-mini or v1.0-train
-    dataset_eval = NuImagesDataset(cfg.DATASETS.ROOT_DIR, cfg, version='v1.0-val') # v1.0-mini or v1.0-val
+    dataset_train = NuImagesDataset(cfg.DATASETS.ROOT_DIR, cfg, version='v1.0-train')  # v1.0-mini or v1.0-train
+    dataset_eval = NuImagesDataset(cfg.DATASETS.ROOT_DIR, cfg, version='v1.0-val')  # v1.0-mini or v1.0-val
 
     if cfg.ngpus > 1:
         train_sampler = torch.utils.data.distributed.DistributedSampler(dataset_train, rank=cfg.local_rank)
         eval_sampler = torch.utils.data.distributed.DistributedSampler(dataset_eval, rank=cfg.local_rank)
     else:
-        train_sampler = None     
+        train_sampler = None
         eval_sampler = None
 
     loader_train = torch.utils.data.DataLoader(
         dataset_train,
         batch_size=cfg.TRAIN.BATCH_SIZE,
-        shuffle=False if train_sampler is not None else True,  
+        shuffle=False if train_sampler is not None else True,
         collate_fn=dataset_train.collate_fn,
         num_workers=cfg.TRAIN.WORKERS,
         drop_last=True,
         pin_memory=True,
         sampler=train_sampler)
-    
+
     loader_eval = torch.utils.data.DataLoader(
         dataset_eval,
         batch_size=1,
-        shuffle=False if eval_sampler is not None else True,  
+        shuffle=False if eval_sampler is not None else True,
         collate_fn=dataset_eval.collate_fn,
         num_workers=cfg.TRAIN.WORKERS,
         drop_last=False,
@@ -129,18 +133,19 @@ def train_nuimages():
     seg_model = MaskFormer(cfg)
     seg_model.train(train_sampler, loader_train, loader_eval, cfg.TRAIN.EPOCH)
 
+
 def segmentation_test():
     cfg = get_args()
     segmentation_handler = Segmentation(cfg)
     segmentation_handler.forward()
-    
+
 
 if __name__ == '__main__':
-    detect_root_dir = '../data/detect_data'
-    detect_csv_path = '../data/detect_data/label.csv'
+    detect_root_dir = f'D:\study\graduation_work\gdexp1\exp1\data\detect_data'
+    detect_csv_path = f'D:\study\graduation_work\gdexp1\exp1\data\detect_data\label.csv'
     detect_pt = '../weights/'
-    seg_root_dir = '../data/seg_data'
-    seg_pt = '../weights/'
+    seg_root_dir = 'D:\study\graduation_work\gdexp1\exp1\data\seg_data'
+    seg_pt = 'D:\study\graduation_work\gdexp1\exp1\weights'
     processor_path = '../weights/'
-    train_my_dataset(detect_root_dir,detect_csv_path,detect_pt,seg_root_dir,seg_pt,processor_path)
+    train_my_dataset(detect_root_dir, detect_csv_path, detect_pt, seg_root_dir, seg_pt, processor_path)
     # segmentation_test()

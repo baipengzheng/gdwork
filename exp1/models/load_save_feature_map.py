@@ -5,6 +5,7 @@ from typing import Dict, Any, List, Optional
 import torch
 import numpy as np
 
+
 def load_saved_embeddings(save_dir: str, map_to_numpy: bool = True) -> Dict[str, Dict[str, Any]]:
     """
     加载 backbone.save() 保存的每个 .pt 文件（每个文件一个样本的 dict）。
@@ -52,6 +53,7 @@ def load_saved_embeddings(save_dir: str, map_to_numpy: bool = True) -> Dict[str,
 
     return out
 
+
 def stack_cls_tokens(mapping: Dict[str, Dict[str, Any]]) -> Optional[np.ndarray]:
     """尝试将所有样本的 cls_token 堆叠为 (N, D) numpy 数组；若有缺失或维度不一致则返回 None"""
     keys = sorted(mapping.keys())
@@ -69,6 +71,7 @@ def stack_cls_tokens(mapping: Dict[str, Dict[str, Any]]) -> Optional[np.ndarray]
     if len(shapes) != 1:
         return None
     return np.stack(tokens, axis=0)
+
 
 def example_usage():
     save_dir = r"d:\study\graduation_work\gdexp1\exp1\models\saved_embeddings"  # 修改为你的保存目录
@@ -95,6 +98,7 @@ def example_usage():
         np.save(os.path.join(save_dir, "cls_tokens_stacked.npy"), stacked)
     else:
         print("cannot stack cls tokens (missing or inconsistent dims)")
+
 
 if __name__ == "__main__":
     example_usage()

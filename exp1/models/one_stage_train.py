@@ -93,13 +93,19 @@ class OneStageTrain:
                     for backbone_idx, features_dict in enumerate(features_list):
                         # features_dict expected to contain key 'features' with list of feat_map_dicts
                         if "features" in features_dict and len(features_dict["features"]) > 0:
-                            # take the first available feature-level for this image
-                            feat_map_dict = features_dict["features"][0]
-                            fmap = feat_map_dict["feat_map"][i_img].detach().cpu().clone()
-                            # ensure shape saved as (C,H,W) (remove batch dim if present)
-                            if fmap.ndim == 4 and fmap.shape[0] == 1:
-                                fmap = fmap.squeeze(0)
-                            per_backbone_maps.append(fmap)
+                            # 保存该 backbone 的所有 level 特征为列表（每个 level 为 (C,H,W)）
+                            per_level_maps = []
+                            for feat_map_dict in features_dict["features"]:
+                                fmap = feat_map_dict["feat_map"][i_img].detach().cpu().clone()
+                                # ensure shape saved as (C,H,W) (remove batch dim if present)
+                                if fmap.ndim == 4 and fmap.shape[0] == 1:
+                                    fmap = fmap.squeeze(0)
+                                # 若仍为 4D（意外），取第一个 batch
+                                if fmap.ndim == 4:
+                                    fmap = fmap[0]
+                                per_level_maps.append(fmap)
+                            # 每个 backbone 存为一个 level 列表
+                            per_backbone_maps.append(per_level_maps)
                         else:
                             # if no 'features' key, raise so caller sees error (no silent handling)
                             raise AssertionError(f"backbone {backbone_idx} returned no 'features' for batch {batch_idx}")
@@ -175,7 +181,7 @@ if __name__ == "__main__":
         det_csv=det_csv,
         seg_data_path=seg_data_path,
         feature_save_path_det=detect_data_path,
-        feature_save_path_seg="./saved_features/seg",
+        feature_save_path_seg=seg_data_path,
     )
     print("初始化完毕")
     # 5. 执行推理并保存特征

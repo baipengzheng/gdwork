@@ -1,0 +1,7 @@
+D:/study/graduation_work/gdexp1/Mask2Former-Simplify-master/modeling/pixel_decoder/ops/src/vision.cpp
+D:/study/graduation_work/gdexp1/Mask2Former-Simplify-master/modeling/pixel_decoder/ops/src/cpu/ms_deform_attn_cpu.cpp
+D:/study/graduation_work/gdexp1/Mask2Former-Simplify-master/modeling/pixel_decoder/ops/src/cuda/ms_deform_attn_cuda.cu
+MultiScaleDeformableAttention.egg-info/PKG-INFO
+MultiScaleDeformableAttention.egg-info/SOURCES.txt
+MultiScaleDeformableAttention.egg-info/dependency_links.txt
+MultiScaleDeformableAttention.egg-info/top_level.txt

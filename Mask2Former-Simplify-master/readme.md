@@ -6,7 +6,7 @@
   <img src="https://github.com/zzubqh/Mask2Former-Simplify/raw/master/output/traing.png" width="100%" height="100%"/>
 </div><br/>
 # Description
-* Remove the dependency on the detectron2 framework.
+* Remove th[readme.md](readme.md)e dependency on the detectron2 framework.
 * Modify the data loading method to train by epoch instead of iteration, with a default of 300 epochs.
 * Modify the data augmentation to use imgaug.
 * Only the demo for semantic segmentation has been completed, and no instance segmentation code has been written.
