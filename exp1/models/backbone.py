@@ -70,8 +70,6 @@ class backbone(nn.Module):
         else:
             self.save_dir = None
 
-
-    
     def forward(self, inputs):
         """
         inputs: 可以是 processor 返回的 dict（含 pixel_values）或直接的 image tensor (B,C,H,W)
@@ -99,8 +97,8 @@ class backbone(nn.Module):
 
             # 立即把大张量移到 CPU，减少 GPU 峰值占用
             for lvl in feats_dict.get("features", []):
-                if isinstance(lvl.get("feat_map"), torch.Tensor):
-                    lvl["feat_map"] = lvl["feat_map"].detach().cpu()
+                if isinstance(lvl, torch.Tensor):
+                    lvl= lvl.detach().cpu()
             if feats_dict.get("cls_token") is not None and isinstance(feats_dict["cls_token"], torch.Tensor):
                 feats_dict["cls_token"] = feats_dict["cls_token"].detach().cpu()
 
@@ -120,27 +118,30 @@ def extract_vit_features(outputs, inputs, config, num_select: int = 4,
                          selected_relative_idxs: Optional[List[int]] = None,
                          desired_sizes: Optional[List[tuple]] = None):
     """
-    简化版：从 HuggingFace 输出中抽取至多 num_select 个多尺度特征图并返回 cls token。
-    选择策略：
-      1. 优先在 desired_sizes 中按顺序挑选存在于模型输出的空间尺寸；
-      2. 若不足，则从剩余可用空间尺寸按面积（H*W）从小到大补齐；
-      3. 最终对选中的特征按空间面积从小到大排序。
-    返回与原有接口兼容的 dict {"features": [...], "cls_token": ..., "selected_idxs": [...]}
+    从 HuggingFace 输出中抽取最多 num_select 个多尺度特征图并返回 cls token。
+    要点：
+      - 优先按 desired_sizes 匹配已存在的 4D hidden_states；
+      - 补齐时按空间面积从小到大选择不同层（保证不同层优先）;
+      - 若无法得到不同层，则打印警告并用最后一层替代以保证返回数量；
+      - 不使用 try/except，遇到不可转换的层会打印错误信息并跳过。
+    返回结构：{"features": [ { "level_idx": int, "feat_map": Tensor(B,C,H,W), "Hp":int, "Wp":int } ... ],
+           "cls_token": Tensor or None, "selected_idxs": [int,...] }
     """
     if not hasattr(outputs, "hidden_states"):
-        raise RuntimeError("outputs must contain hidden_states; call model with output_hidden_states=True")
+        print("ERROR: outputs has no hidden_states; call model with output_hidden_states=True")
+        return {"features": [], "cls_token": None, "selected_idxs": []}
 
     if desired_sizes is None:
-        desired_sizes = [(56, 56), (28, 28),(7, 7), (7, 7)]
+        desired_sizes = [(56, 56), (28, 28), (7, 7), (7, 7)]
 
-    hidden_states = outputs.hidden_states  # tuple/list of (B, L, D) or (B,D,H,W)
+    hidden_states = outputs.hidden_states  # tuple/list
     num_hidden = len(hidden_states)
 
-    # prepare helpers
+    # helpers
     img_h = inputs['pixel_values'].shape[-2]
     img_w = inputs['pixel_values'].shape[-1]
 
-    def infer_grid(L, patch_size=None):
+    def infer_grid_from_L(L, patch_size=None):
         if patch_size is None:
             patch_size = getattr(config, "patch_size", 16)
         Hp = img_h // patch_size
@@ -148,83 +149,164 @@ def extract_vit_features(outputs, inputs, config, num_select: int = 4,
         has_cls = (L == Hp * Wp + 1)
         return Hp, Wp, has_cls
 
-    def tokens_to_map(tokens: torch.Tensor, Hp: int, Wp: int, drop_cls: bool):
-        # tokens: (B, L, D)
-        if drop_cls:
-            if tokens.shape[1] == Hp * Wp + 1:
-                tokens = tokens[:, 1:, :]
-            else:
-                tokens = tokens[:, :Hp * Wp, :]
-        B, L, D = tokens.shape
-        return tokens.permute(0, 2, 1).contiguous().view(B, D, Hp, Wp)
+    def can_map_tokens(tokens, Hp, Wp):
+        # tokens shape (B, L, D)
+        L = tokens.shape[1]
+        needed = Hp * Wp
+        return L >= needed  # allow L == needed or L == needed+1 (with cls)
 
-    # 收集所有 4D hidden_states 的空间尺寸映射 (H,W) -> (idx, tensor)
-    spatial_map = {}  # (H,W) -> (idx, tensor)
+    def tokens_to_map_safe(tokens, Hp, Wp, drop_cls):
+        # 前置保证: 已经检查过 can_map_tokens
+        # tokens: (B, L, D)
+        B, L, D = tokens.shape
+        if drop_cls and L == Hp * Wp + 1:
+            t = tokens[:, 1: Hp * Wp + 1, :]
+        else:
+            t = tokens[:, : Hp * Wp, :]
+        # reshape to (B, D, Hp, Wp)
+        t = t.permute(0, 2, 1).contiguous().view(B, D, Hp, Wp)
+        return t
+
+    # 收集所有 4D hidden_states 的空间尺寸映射 (H,W) -> list of (idx, tensor)
+    spatial_map = {}  # (H,W) -> list of (idx, tensor)
     for idx, hs in enumerate(hidden_states):
         if isinstance(hs, torch.Tensor) and hs.ndim == 4:
-            H = hs.shape[-2]
-            W = hs.shape[-1]
-            spatial_map[(H, W)] = (idx, hs)
+            H = int(hs.shape[-2])
+            W = int(hs.shape[-1])
+            spatial_map.setdefault((H, W), []).append((idx, hs))
 
-    # 首先从 desired_sizes 中挑选存在的尺寸
-    selected_idxs = []
+    # 可用的 4D 层索引集合（按出现顺序）
+    available_4d_idxs = []
+    for (H, W), lst in spatial_map.items():
+        for (idx, _) in lst:
+            if idx not in available_4d_idxs:
+                available_4d_idxs.append(idx)
+
+    # 1) 优先按 desired_sizes 选择（保持顺序），确保索引唯一
+    selected_idxs: List[int] = []
     for size in desired_sizes:
-        if size in spatial_map:
-            selected_idxs.append(spatial_map[size][0])
         if len(selected_idxs) >= num_select:
             break
+        if size in spatial_map:
+            for idx, _ in spatial_map[size]:
+                if idx not in selected_idxs:
+                    selected_idxs.append(idx)
+                    break
 
-    # 若不足，从剩余 spatial_map 中按面积升序补齐
+    # 2) 若不足，从剩余可用 4D 层按面积升序补齐（保证不同层）
     if len(selected_idxs) < num_select:
-        remaining = [(k, v[0]) for k, v in spatial_map.items() if v[0] not in selected_idxs]
-        remaining_sorted = sorted(remaining, key=lambda x: x[0][0] * x[0][1])  # 按 H*W
-        for (H, W), idx in remaining_sorted:
-            selected_idxs.append(idx)
+        remaining = []
+        for (H, W), lst in spatial_map.items():
+            area = H * W
+            for idx, _ in lst:
+                if idx not in selected_idxs:
+                    remaining.append(((H, W), idx, area))
+        remaining_sorted = sorted(remaining, key=lambda x: x[2])  # 按 area
+        for (H, W), idx, _ in remaining_sorted:
             if len(selected_idxs) >= num_select:
                 break
-
-    # 最终回退：若仍然没有任何 4D 输出，则尝试用相对索引挑选序列层（fallback）
-    if len(selected_idxs) == 0:
-        if selected_relative_idxs is None:
-            rel = [-1, -3, -5]
-            selected_relative_idxs = rel[:num_select]
-        for ridx in selected_relative_idxs:
-            idx = num_hidden + ridx
-            if 0 <= idx < num_hidden:
+            if idx not in selected_idxs:
                 selected_idxs.append(idx)
+
+    # 3) 若仍不足，尝试从 token 层中推断可映射层（按从后向前优先）
+    if len(selected_idxs) < num_select:
+        # 生成 candidate token indices (exclude already chosen)
+        token_candidates = [i for i in range(num_hidden) if i not in selected_idxs]
+        # prefer later layers (closer to output)
+        token_candidates = sorted(token_candidates, reverse=True)
+        for idx in token_candidates:
             if len(selected_idxs) >= num_select:
                 break
+            hs = hidden_states[idx]
+            if isinstance(hs, torch.Tensor) and hs.ndim == 3:
+                L = hs.shape[1]
+                Hp, Wp, has_cls = infer_grid_from_L(L)
+                if can_map_tokens(hs, Hp, Wp):
+                    selected_idxs.append(idx)
 
-    # 构建 features 列表：将每个选中的 idx 转为统一的 (B,D,Hp,Wp) 表示（若可能）
-    features = []
+    # 4) 最终回退：仍不足时，用最后一层填充并打印警告（保证返回数量）
+    if len(selected_idxs) < num_select:
+        last_idx = num_hidden - 1
+        print(f"WARNING: only found {len(selected_idxs)} distinct selectable layers, "
+              f"padding with last layer idx {last_idx} to reach {num_select}")
+        while len(selected_idxs) < num_select:
+            selected_idxs.append(last_idx)
+
+    # 确保所选索引数量为 num_select
+    selected_idxs = selected_idxs[:num_select]
+
+    # 构建 features 列表：每项为 dict 保持统一格式
+    features: List[Dict[str, Any]] = []
     for idx in selected_idxs:
         hs = hidden_states[idx]
         if isinstance(hs, torch.Tensor) and hs.ndim == 4:
-            H = hs.shape[-2]
-            W = hs.shape[-1]
-            features.append({"level_idx": idx, "feat_map": hs, "Hp": H, "Wp": W})
+            H = int(hs.shape[-2])
+            W = int(hs.shape[-1])
+            feat_map = hs  # (B, C, H, W)
+            features.append(feat_map)
             continue
-        # 非 4D token 序列，尝试推断该层的 grid
-        L_i = hs.shape[1]
-        Hp_i, Wp_i, has_cls_i = infer_grid(L_i)
-        try:
-            feat_map = tokens_to_map(hs, Hp_i, Wp_i, drop_cls=has_cls_i)
-            features.append({"level_idx": idx, "feat_map": feat_map, "Hp": Hp_i, "Wp": Wp_i})
-        except Exception:
-            # 无法转换则跳过该层
+
+        # 非 4D token 序列，尝试推断该层的 grid 并检查可映射性
+        if isinstance(hs, torch.Tensor) and hs.ndim == 3:
+            L = hs.shape[1]
+            Hp, Wp, has_cls = infer_grid_from_L(L)
+            if not can_map_tokens(hs, Hp, Wp):
+                print(f"ERROR: cannot map tokens -> spatial for layer idx={idx}, L={L}, needed={Hp*Wp}. Skipping layer.")
+                continue
+            # safe mapping
+            feat_map = tokens_to_map_safe(hs, Hp, Wp, drop_cls=has_cls)
+            features.append(feat_map)
             continue
+
+        # 其他类型跳过并打印信息
+        print(f"ERROR: hidden_states[{idx}] has unsupported type/ndim: {type(hs)} ndim={getattr(hs,'ndim',None)}")
+
+    # 如果最终得到的 features 少于 num_select，使用最后一层的 4D 映射作为替代并 warning
+    if len(features) < num_select:
+        last_idx = num_hidden - 1
+        last_hs = hidden_states[last_idx]
+        if isinstance(last_hs, torch.Tensor) and last_hs.ndim == 4:
+            H = int(last_hs.shape[-2])
+            W = int(last_hs.shape[-1])
+            print(f"WARNING: features collected {len(features)} < {num_select}, appending last 4D layer idx {last_idx}")
+            while len(features) < num_select:
+                features.append(last_hs)
+        elif isinstance(last_hs, torch.Tensor) and last_hs.ndim == 3:
+            L = last_hs.shape[1]
+            Hp, Wp, has_cls = infer_grid_from_L(L)
+            if can_map_tokens(last_hs, Hp, Wp):
+                last_map = tokens_to_map_safe(last_hs, Hp, Wp, drop_cls=has_cls)
+                print(f"WARNING: features collected {len(features)} < {num_select}, appending last token layer idx {last_idx} mapped to {Hp}x{Wp}")
+                while len(features) < num_select:
+                    features.append( last_map)
+            else:
+                print(f"ERROR: cannot use last layer idx {last_idx} to pad features (L={L}, needed={Hp*Wp}). Returning collected features.")
+        else:
+            print(f"ERROR: last hidden state idx {last_idx} unsupported, returning collected features.")
 
     # 按空间面积从小到大排序 features
-    features = sorted(features, key=lambda x: x["Hp"] * x["Wp"])
+    features = sorted(features, key=lambda x: int(x.shape[-2]) * int(x.shape[-1]))
 
-    # cls token 提取（使用 last_hidden_state 的第一个 token，如果长度匹配）
-    cls_token = outputs.last_hidden_state[:, 0, :].detach()
-   
-    sel_idxs_final = [f["level_idx"] for f in features][:num_select]
-    print('魔王',len(features))
-    for f in features:
-        print(f"Selected feature level idx: {f['level_idx']}, shape: {f['feat_map'].shape}")
-    return {"features": features[:num_select], "cls_token": cls_token, "selected_idxs": sel_idxs_final}
+    # cls token 提取（如果可用且合理）
+    cls_token = None
+    if hasattr(outputs, "last_hidden_state"):
+        last_hs = outputs.last_hidden_state
+        L_last = last_hs.shape[1]
+        # 如果 last_hidden_state 长度与任一 feature 对应的 Hp*Wp+1 匹配，则认为包含 cls token
+        for f in features:
+            if L_last == f.shape[-2] * f.shape[-1] + 1:
+                cls_token = last_hs[:, 0, :].detach()
+                break
+        if cls_token is None:
+            print("INFO: last_hidden_state does not appear to contain cls token for inferred grids; cls_token set to None")
+
+    # sel_idxs_final = [int(f["level_idx"]) for f in features][:num_select]
+    # print(f"INFO: selected feature levels: {sel_idxs_final}")
+    for fm in features:
+        
+        print(f"  Selected feature , shape: {tuple(fm.shape) if isinstance(fm, torch.Tensor) else type(fm)}")
+
+    return {"features": features[:num_select], "cls_token": cls_token}
 
 
 if __name__ == "__main__":

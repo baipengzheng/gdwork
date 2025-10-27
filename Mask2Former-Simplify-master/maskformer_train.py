@@ -38,6 +38,9 @@ from utils.misc import load_parallal_model
 from dataset.NuImages import NuImages
 from Segmentation import Segmentation
 
+os.environ.setdefault("WANDB_MODE", "disabled")
+
+
 class MaskFormer():
     def __init__(self, cfg):
         super().__init__()
@@ -52,20 +55,24 @@ class MaskFormer():
         self.start_epoch = 0
 
         self.model = MaskFormerModel(cfg)
-        if cfg.MODEL.PRETRAINED_WEIGHTS is not None and os.path.exists(cfg.MODEL.PRETRAINED_WEIGHTS):
-            self.load_model(cfg.MODEL.PRETRAINED_WEIGHTS)
-            print("loaded pretrain mode:{}".format(cfg.MODEL.PRETRAINED_WEIGHTS))
+        # 不在此处 load model 
+        # 若是Load 其他权重后续再看
+        # if cfg.MODEL.PRETRAINED_WEIGHTS is not None and os.path.exists(cfg.MODEL.PRETRAINED_WEIGHTS):
+        #     self.load_model(cfg.MODEL.PRETRAINED_WEIGHTS)
+        #     print("loaded pretrain mode:{}".format(cfg.MODEL.PRETRAINED_WEIGHTS))
 
         self.model = self.model.to(self.device)
         if cfg.ngpus > 1:
-            self.model = nn.parallel.DistributedDataParallel(self.model, device_ids=[cfg.local_rank], output_device=cfg.local_rank)             
+            self.model = nn.parallel.DistributedDataParallel(self.model, device_ids=[cfg.local_rank],
+                                                             output_device=cfg.local_rank)
 
         self._training_init(cfg)
 
         run_name = datetime.datetime.now().strftime("swin-%Y-%m-%d-%H-%M")
         self.run = wandb.init(
             project=cfg.project_name,
-            name=run_name
+            name=run_name,
+            mode="disabled"
         )
         wandb.watch(self.model)
 
@@ -74,9 +81,9 @@ class MaskFormer():
             # detectron2 doesn't have full model gradient clipping now
             clip_norm_val = self.cfg.SOLVER.CLIP_GRADIENTS.CLIP_VALUE
             enable = (
-                self.cfg.SOLVER.CLIP_GRADIENTS.ENABLED
-                and self.cfg.SOLVER.CLIP_GRADIENTS.CLIP_TYPE == "full_model"
-                and clip_norm_val > 0.0
+                    self.cfg.SOLVER.CLIP_GRADIENTS.ENABLED
+                    and self.cfg.SOLVER.CLIP_GRADIENTS.CLIP_TYPE == "full_model"
+                    and clip_norm_val > 0.0
             )
 
             class FullModelGradientClippingOptimizer(optim):
@@ -86,7 +93,7 @@ class MaskFormer():
                     super().step(closure=closure)
 
             return FullModelGradientClippingOptimizer if enable else optim
-            
+
         optimizer_type = self.cfg.SOLVER.OPTIMIZER
         if optimizer_type == "SGD":
             optimizer = maybe_add_full_model_gradient_clipping(torch.optim.SGD)(
@@ -107,8 +114,8 @@ class MaskFormer():
         print('loaded pretrained weights form %s !' % pretrain_weights)
 
         ckpt_dict = state_dict['model']
-        self.last_lr = 6e-5 # state_dict['lr']
-        self.start_epoch = 70 # state_dict['epoch']
+        self.last_lr = 6e-5  # state_dict['lr']
+        self.start_epoch = 1  # state_dict['epoch']
         self.model = load_parallal_model(self.model, ckpt_dict)
 
     def _training_init(self, cfg):
@@ -164,24 +171,27 @@ class MaskFormer():
 
     def train(self, train_sampler, data_loader, eval_loder, n_epochs):
         max_score = 0.88
+        print('start train')
         for epoch in range(self.start_epoch + 1, n_epochs):
             if train_sampler is not None:
                 train_sampler.set_epoch(epoch)
             # 训练
-            
+
             train_loss = self.train_epoch(data_loader, epoch)
             evaluator_score = self.evaluate(eval_loder)
             evaluator_samples = self.evaluate_sample()
             self.scheduler.step(evaluator_score)
             # self.summary_writer.add_scalar('val_dice_score', evaluator_score, epoch)
             wandb.log({
-                    "evaluator_score": evaluator_score,
-                    "train_loss": train_loss,
-                    "samples": [wandb.Image(sample) for sample in evaluator_samples],
-                })
+                "evaluator_score": evaluator_score,
+                "train_loss": train_loss,
+                "samples": [wandb.Image(sample) for sample in evaluator_samples],
+            })
             if evaluator_score > max_score:
+                # 若评估分数大于 最大分数则更新
                 max_score = evaluator_score
-                ckpt_path = os.path.join(self.save_folder, 'mask2former_Epoch{0}_dice{1:.4f}.pth'.format(epoch, max_score))
+                ckpt_path = os.path.join(self.save_folder,
+                                         'mask2former_Epoch{0}_dice{1:.4f}.pth'.format(epoch, max_score))
                 save_state = {'model': self.model.state_dict(),
                               'lr': self.optim.param_groups[0]['lr'],
                               'epoch': epoch}
@@ -189,7 +199,9 @@ class MaskFormer():
                 print('weights {0} saved success!'.format(ckpt_path))
         self.summary_writer.close()
 
-    def train_epoch(self,data_loader, epoch):
+    def train_epoch(self, data_loader, epoch):
+        print('start train epoch')
+        print('device',self.device)
         self.model.train()
         self.criterion.train()
         load_t0 = time.time()
@@ -197,16 +209,24 @@ class MaskFormer():
         loss_ce_list = []
         loss_dice_list = []
         loss_mask_list = []
-        
-        for i, batch in enumerate(data_loader):                     
-            inputs = batch['images'].to(device=self.device, non_blocking=True)
-            targets = batch['masks']
-            # image = self.process(image) image 为 process output dict
-            
-            outputs = self.model(inputs)                
+
+        for i, batch in enumerate(data_loader):
+            inputs = batch['image'].to(device=self.device, non_blocking=True)
+            print('input image shape', inputs.shape)
+
+            for feats in batch['featuresmap']:
+                for batch_idx in range(len(feats)):
+                    for featmap in feats[batch_idx]:
+                        featmap.to(self.device, non_blocking=True)
+            features = batch['featuresmap']
+            print(type(inputs))
+            print(inputs.shape)
+            targets = batch['mask']
+            inputs = {'image_tensor': inputs, 'featuresmap': features}
+            outputs = self.model(inputs)
+            # targets 应该不用改 需要将outputs插值到outputs形状
             losses = self.criterion(outputs, targets)
             weight_dict = self.criterion.weight_dict
-                        
             loss_ce = 0.0
             loss_dice = 0.0
             loss_mask = 0.0
@@ -241,17 +261,17 @@ class MaskFormer():
             progress = f'\r[train] {i + 1}/{len(data_loader)} epoch:{epoch} {elapsed}(s) eta:{eta}(s) loss:{(np.mean(losses_list)):.6f} loss_ce:{(np.mean(loss_ce_list)):.6f} loss_dice:{(np.mean(loss_dice_list)):.6f} loss_mask:{(np.mean(loss_mask_list)):.6f}, lr:{curent_lr:.2e} '
             # progress = f'\r[train] {i + 1}/{len(data_loader)} epoch:{epoch} {elapsed}(s) eta:{eta}(s) loss:{(np.mean(losses_list)):.6f} loss_ce:{(np.mean(loss_ce_list)):.6f} loss_dice:{(np.mean(loss_dice_list)):.6f}, lr:{curent_lr:.2e}  '
             print(progress, end=' ')
-            sys.stdout.flush()                
-        
+            sys.stdout.flush()
+
         self.summary_writer.add_scalar('loss', loss.item(), epoch)
         return loss.item()
 
-    @torch.no_grad()                   
+    @torch.no_grad()
     def evaluate(self, eval_loder):
         self.model.eval()
         # self.criterion.eval()
         dice_score = []
-        
+
         for batch in eval_loder:
             inpurt_tensor = batch['images'].to(device=self.device, non_blocking=True)
             gt_mask = batch['masks'][0]
@@ -259,8 +279,8 @@ class MaskFormer():
             outputs = self.model(inpurt_tensor)
             mask_cls_results = outputs["pred_logits"]
             mask_pred_results = outputs["pred_masks"]
-            
-            pred_masks = self.semantic_inference(mask_cls_results, mask_pred_results)                
+
+            pred_masks = self.semantic_inference(mask_cls_results, mask_pred_results)
             pred_mask = pred_masks[0]
             gt_binary_mask = self._get_binary_mask(gt_mask)
             dice = self._get_dice(pred_mask, gt_binary_mask.to(self.device))
@@ -268,10 +288,10 @@ class MaskFormer():
         score = np.mean(dice_score)
         print('evaluate dice: {0}'.format(score))
         return score
-    
-    @torch.no_grad() 
-    def evaluate_sample(self):        
-        nuim = NuImages(dataroot=self.cfg.DATASETS.ROOT_DIR, version='v1.0-test') # v1.0-test or v1.0-mini
+
+    @torch.no_grad()
+    def evaluate_sample(self):
+        nuim = NuImages(dataroot=self.cfg.DATASETS.ROOT_DIR, version='v1.0-test')  # v1.0-test or v1.0-mini
         sample_idx_list = np.random.choice(len(nuim.sample), 10, replace=False)
         seg_handler = Segmentation(self.cfg, self.model)
         input_imgs = []
@@ -280,7 +300,7 @@ class MaskFormer():
             sample = nuim.sample[idx]
             sd_token = sample['key_camera_token']
             sample_data = nuim.get('sample_data', sd_token)
-            
+
             im_path = os.path.join(nuim.dataroot, sample_data['filename'])
             input_imgs.append(im_path)
         preds = seg_handler.forward(input_imgs)
@@ -290,13 +310,13 @@ class MaskFormer():
             render_imgs.append(render_img)
         return render_imgs
 
-    def _get_dice(self, predict, target):    
-        smooth = 1e-5    
+    def _get_dice(self, predict, target):
+        smooth = 1e-5
         predict = predict.contiguous().view(predict.shape[0], -1)
         target = target.contiguous().view(target.shape[0], -1)
 
         num = torch.sum(torch.mul(predict, target), dim=1)
-        den = predict.sum(-1) + target.sum(-1) 
+        den = predict.sum(-1) + target.sum(-1)
         score = (2 * num + smooth).sum(-1) / (den + smooth).sum(-1)
         return score.mean()
 
@@ -307,10 +327,10 @@ class MaskFormer():
         target_onehot = target_onehot.scatter(dim=0, index=target.unsqueeze(0), value=1)
         return target_onehot[1:]
 
-    def semantic_inference(self, mask_cls, mask_pred):       
-        mask_cls = F.softmax(mask_cls, dim=-1)[...,1:]
-        mask_pred = mask_pred.sigmoid()      
-        semseg = torch.einsum("bqc,bqhw->bchw", mask_cls, mask_pred)        
+    def semantic_inference(self, mask_cls, mask_pred):
+        mask_cls = F.softmax(mask_cls, dim=-1)[..., 1:]
+        mask_pred = mask_pred.sigmoid()
+        semseg = torch.einsum("bqc,bqhw->bchw", mask_cls, mask_pred)
         return semseg
 
     # 实例分割待调试
@@ -320,7 +340,8 @@ class MaskFormer():
 
         # [Q, K]
         scores = F.softmax(mask_cls, dim=-1)[:, :-1]
-        labels = torch.arange(self.sem_seg_head.num_classes, device=self.device).unsqueeze(0).repeat(self.num_queries, 1).flatten(0, 1)
+        labels = torch.arange(self.sem_seg_head.num_classes, device=self.device).unsqueeze(0).repeat(self.num_queries,
+                                                                                                     1).flatten(0, 1)
         # scores_per_image, topk_indices = scores.flatten(0, 1).topk(self.num_queries, sorted=False)
         scores_per_image, topk_indices = scores.flatten(0, 1).topk(self.test_topk_per_image, sorted=False)
         labels_per_image = labels[topk_indices]
@@ -347,7 +368,8 @@ class MaskFormer():
         # result.pred_boxes = BitMasks(mask_pred > 0).get_bounding_boxes()
 
         # calculate average mask prob
-        mask_scores_per_image = (mask_pred.sigmoid().flatten(1) * result.pred_masks.flatten(1)).sum(1) / (result.pred_masks.flatten(1).sum(1) + 1e-6)
+        mask_scores_per_image = (mask_pred.sigmoid().flatten(1) * result.pred_masks.flatten(1)).sum(1) / (
+                    result.pred_masks.flatten(1).sum(1) + 1e-6)
         result.scores = scores_per_image * mask_scores_per_image
         result.pred_classes = labels_per_image
         return result

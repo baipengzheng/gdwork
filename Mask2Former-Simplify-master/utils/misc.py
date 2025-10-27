@@ -26,12 +26,14 @@ def _max_by_axis(the_list):
             maxes[index] = max(maxes[index], item)
     return maxes
 
+
 def get_world_size() -> int:
     if not dist.is_available():
         return 1
     if not dist.is_initialized():
         return 1
     return dist.get_world_size()
+
 
 def reduce_dict(input_dict, average=True):
     """
@@ -59,6 +61,7 @@ def reduce_dict(input_dict, average=True):
         reduced_dict = {k: v for k, v in zip(names, values)}
     return reduced_dict
 
+
 class NestedTensor(object):
     def __init__(self, tensors, mask: Optional[Tensor]):
         self.tensors = tensors
@@ -80,6 +83,7 @@ class NestedTensor(object):
 
     def __repr__(self):
         return str(self.tensors)
+
 
 def nested_tensor_from_tensor_list(tensor_list: List[Tensor]):
     # TODO make this more general
@@ -104,6 +108,7 @@ def nested_tensor_from_tensor_list(tensor_list: List[Tensor]):
     else:
         raise ValueError("not supported")
     return NestedTensor(tensor, mask)
+
 
 # _onnx_nested_tensor_from_tensor_list() is an implementation of
 # nested_tensor_from_tensor_list() that is supported by ONNX tracing.
@@ -137,12 +142,14 @@ def _onnx_nested_tensor_from_tensor_list(tensor_list: List[Tensor]) -> NestedTen
 
     return NestedTensor(tensor, mask=mask)
 
+
 def is_dist_avail_and_initialized():
     if not dist.is_available():
         return False
     if not dist.is_initialized():
         return False
     return True
+
 
 def load_parallal_model(model, state_dict_):
     state_dict = OrderedDict()
@@ -169,6 +176,7 @@ def load_parallal_model(model, state_dict_):
     model.load_state_dict(state_dict, strict=False)
 
     return model
+
 
 class ADEVisualize(object):
     def __init__(self):
@@ -230,8 +238,8 @@ class ADEVisualize(object):
             if label < 0:
                 continue
             labelmap_rgb += (labelmap == label)[:, :, np.newaxis] * \
-                np.tile(colors[label],
-                        (labelmap.shape[0], labelmap.shape[1], 1))
+                            np.tile(colors[label],
+                                    (labelmap.shape[0], labelmap.shape[1], 1))
 
         if mode == 'BGR':
             return labelmap_rgb[:, :, ::-1]
@@ -241,7 +249,7 @@ class ADEVisualize(object):
     def show_result(self, img, pred, save_path=None):
         pred = np.int32(pred)
         # colorize prediction
-        pred_color = self.colorEncode(pred, self.colors)        
+        pred_color = self.colorEncode(pred, self.colors)
         pil_img = img.convert('RGBA')
         pred_color = Image.fromarray(pred_color).convert('RGBA')
         im_vis = Image.blend(pil_img, pred_color, 0.6)

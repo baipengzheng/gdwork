@@ -1,4 +1,5 @@
 #!/usr/bin/env python
+from typing import List, Optional
 
 # -*- encoding: utf-8 -*-
 
@@ -77,7 +78,8 @@ class MaskFormerHead(nn.Module):
         return predictor
 
     def forward(self, features, mask=None):
-        mask_features, transformer_encoder_features, multi_scale_features = self.pixel_decoder.forward_features(features)
+        mask_features, transformer_encoder_features, multi_scale_features = self.pixel_decoder.forward_features(
+            features)
         predictions = self.predictor(multi_scale_features, mask_features, mask)
         return predictions
 
@@ -87,65 +89,70 @@ class MaskFormerModel(nn.Module):
         super().__init__()
         self.backbone = self.build_backbone(cfg)
         self.sem_seg_head = MaskFormerHead(cfg, self.backbone_feature_shape)
+
     """
         patch_size = 16
         # 224
         desired_sizes = [(56, 56), (28, 28), (14, 14), (7, 7)]
     """
+
     def build_backbone(self, cfg):
         model_type = cfg.MODEL.BACKBONE.TYPE
         self.backbone = None
         if model_type == 'hot':
             # channels = [64, 128, 256, 512]
             self.backbone_feature_shape = {
-                'res2': {'channel': 7, 'stride': 32},
-                'res3': {'channel': 14, 'stride': 16},
-                'res4': {'channel': 28, 'stride': 8},
-                'res5': {'channel': 56, 'stride': 4},
+                'res2': Dict({'channel': 768, 'stride': 32}),
+                'res3': Dict({'channel': 384, 'stride': 16}),
+                'res4': Dict({'channel': 192, 'stride': 8}),
+                'res5': Dict({'channel': 96, 'stride': 4}),
             }
-            self.backbone = backbone(config_path=cfg.MODEL.config_path, weight_path=cfg.MODEL.weight_path, is_freeze_backbone=[False])
+            self.backbone = backbone(config_path=cfg.MODEL.config_path, weight_path=cfg.MODEL.weight_path,
+                                     is_freeze_backbone=[False])
 
         elif model_type == 'cold':
             # 加载冻结模型
             self.backbone_feature_shape = {
-                'res2': {'channel': 7, 'stride': 32},
-                'res3': {'channel': 14, 'stride': 16},
-                'res4': {'channel': 28, 'stride': 8},
-                'res5': {'channel': 56, 'stride': 4},
+                'res2': Dict({'channel': 768, 'stride': 32}),
+                'res3': Dict({'channel': 384, 'stride': 16}),
+                'res4': Dict({'channel': 192, 'stride': 8}),
+                'res5': Dict({'channel': 96, 'stride': 4}),
             }
         else:
             raise NotImplementedError('Do not support model type!')
         return self.backbone
 
-    def fuse_backbone_features(self, featuresmap: List[List[torch.Tensor]]) -> List[torch.Tensor]:
-        """
-        将每个 backbone 的同一尺度特征按通道顺序 concat 成单个特征图列表。
-
-        输入:
-        featuresmap: list of backbones -> each item is a list/tuple of level tensors (C,H,W)
-        e.g. [[b0_lvl0,b0_lvl1,b0_lvl2,b0_lvl3], [b1_lvl0,...], ...]
-
-        返回:
-        fused: list of length 4, 每项为 Tensor (C, H, W)
-        """
+    def fuse_backbone_features(self, featuresmap,device):
+        # 各 backbone 内部先按 channel 数从小到大排序（可选）
+        sorted_featuresmap = []
+        for b in featuresmap:
+            sorted_b = sorted(list(b), key=lambda t: int(t.shape[1]), reverse=True)
+            sorted_featuresmap.append(sorted_b)
+        featuresmap = sorted_featuresmap
         # 确定尺度数
         n_levels = len(featuresmap[0])
-        # fused 为 混合后的特征图数
-        fused: List[torch.Tensor] = []
+        fused = []
+        features = {}
         for lvl in range(n_levels):
             lvl_tensors = []
             for b in featuresmap:
                 t = b[lvl]
-                assert isinstance(t, torch.Tensor) and t.ndim == 3, "each level tensor must be (C,H,W)"
                 lvl_tensors.append(t)
-            # 检查空间尺寸一致
-            H, W = lvl_tensors[0].shape[1], lvl_tensors[0].shape[2]
+
+            # 检查张量形状是否一致（必须完全相同才能相加）
+            ref_shape = lvl_tensors[0].shape
             for t in lvl_tensors:
-                assert t.shape[1] == H and t.shape[2] == W, "spatial size mismatch among tensors to concat"
-            # 在通道维度 (dim=0) 拼接
-            fused_lvl = torch.add(lvl_tensors, dim=0)
+                assert t.shape == ref_shape, f"Shape mismatch: cannot sum tensors with shapes {t.shape} and {ref_shape}"
+
+            # 逐元素相加（要求所有张量形状严格一致）
+            fused_lvl = torch.stack(lvl_tensors).sum(dim=0)  # 在堆叠后的第0维求和
             fused.append(fused_lvl)
-        return fused
+        features['res2'] = fused[0].to(device)
+        features['res3'] = fused[1].to(device)
+        features['res4'] = fused[2].to(device)
+        features['res5'] = fused[3].to(device)
+        print(fused[0].device)
+        return features
 
     def fuse_cls_tokens(self, cls_tokens: Optional[List[Optional[torch.Tensor]]]) -> Optional[torch.Tensor]:
         """
@@ -160,11 +167,28 @@ class MaskFormerModel(nn.Module):
         flat = [t.view(-1) for t in toks]
         return torch.cat(flat, dim=0)
 
+    # def _fake_features_for_debug(self, device: torch.device) -> Dict[str, torch.Tensor]:
+    #     """Generate backbone-like feature maps (B,C,H,W) for quick debugging."""
+    #     # stride -> (H, W) assuming 224x224 input; adjust if needed
+    #     size_lookup = {4: (56, 56), 8: (28, 28), 16: (14, 14), 32: (7, 7)}
+    #     fake = {}
+    #     for name, spec in self.backbone_feature_shape.items():
+    #         channels = spec['channel']
+    #         stride = spec['stride']
+    #         H, W = size_lookup.get(stride, (14, 14))
+    #         fake[name] = torch.randn(1, channels, H, W, device=device)
+    #     return fake
+
     def forward(self, inputs):
-        features = self.backbone(inputs)
-        if features is None:
-            # 判断 从 inputs 中加载 pt
-            features = self.fuse_backbone_features(inputs.get('featuresmap'))
-            cls_tokens = self.fuse_cls_tokens(inputs.get('cls_token'))
+        if self.backbone is None:
+            device = next(self.parameters()).device
+            features = inputs['featuresmap']
+            inputs = inputs['image_tensor']
+            features = self.fuse_backbone_features(features,device)
+            for k, v in features.items():
+                print(k, v.shape)
+        else:
+            inputs = inputs['image_tensor']
+            features = self.backbone(inputs)
         outputs = self.sem_seg_head(features)
         return outputs

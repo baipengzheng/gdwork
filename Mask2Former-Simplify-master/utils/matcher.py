@@ -12,7 +12,6 @@ from torch.cuda.amp import autocast
 from .point_features import point_sample
 
 
-
 def batch_dice_loss(inputs: torch.Tensor, targets: torch.Tensor):
     """
     Compute the DICE loss, similar to generalized IOU for masks
@@ -52,9 +51,10 @@ def batch_sigmoid_ce_loss(inputs: torch.Tensor, targets: torch.Tensor):
     )
 
     loss = torch.einsum("nc,mc->nm", pos, targets) + torch.einsum("nc,mc->nm", neg, (1 - targets)
-    )
+                                                                  )
 
     return loss / hw
+
 
 def batch_sigmoid_focal_loss(inputs, targets, alpha: float = 0.25, gamma: float = 2):
     """
@@ -126,13 +126,13 @@ class HungarianMatcher(nn.Module):
             out_prob = outputs["pred_logits"][b].softmax(-1)  # [num_queries, num_classes+1]
             out_mask = outputs["pred_masks"][b]  # [num_queries, H_pred, W_pred]
 
-            tgt_ids = targets[b]["labels"] # [1,2,3, ……]            
-            tgt_mask = targets[b]["masks"].to(out_mask) # [c, h, w] c = len(tgt_ids)
+            tgt_ids = targets[b]["labels"]  # [1,2,3, ……]
+            tgt_mask = targets[b]["masks"].to(out_mask)  # [c, h, w] c = len(tgt_ids)
 
             # Compute the classification cost. Contrary to the loss, we don't use the NLL,
             # but approximate it in 1 - proba[target class].
             # The 1 is a constant that doesn't change the matching, it can be ommitted.
-            cost_class = -out_prob[:, tgt_ids] # [num_queries, num_total_targets]             
+            cost_class = -out_prob[:, tgt_ids]  # [num_queries, num_total_targets]
 
             #===========================Mask2Former方式====================================#
             # out_mask = out_mask[:, None] # [num_queries, 1, H_pred, W_pred]
@@ -167,14 +167,14 @@ class HungarianMatcher(nn.Module):
 
                 # Compute the dice loss betwen masks
                 cost_dice = batch_dice_loss(out_mask, tgt_mask)
-            
+
             # Final cost matrix
             C = (
-                self.cost_mask * cost_mask
-                + self.cost_class * cost_class
-                + self.cost_dice * cost_dice
+                    self.cost_mask * cost_mask
+                    + self.cost_class * cost_class
+                    + self.cost_dice * cost_dice
             )
-            C = C.reshape(num_queries, -1).cpu() # [num_queries, num_total_targets]
+            C = C.reshape(num_queries, -1).cpu()  # [num_queries, num_total_targets]
 
             indices.append(linear_sum_assignment(C))
 

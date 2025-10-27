@@ -189,8 +189,8 @@ class MSDeformAttnPixelDecoder(nn.Module):
         # this is the input shape of transformer encoder (could use less features than pixel decoder        
         self.transformer_in_features = [k for k, v in transformer_input_shape.items()]  # starting from "res3" to "res5"
         transformer_in_channels = [v.channel for k, v in transformer_input_shape.items()] # eg. [64, 128, 256]
-        self.transformer_feature_strides = [v.stride for k, v in transformer_input_shape.items()]  # to decide extra FPN layers
-
+        self.transformer_feature_strides = [v.stride for k, v in transformer_input_shape.items()]  # to decide extra
+        # FPN layers
         self.transformer_num_feature_levels = len(self.transformer_in_features)
         if self.transformer_num_feature_levels > 1:
             input_proj_list = []
