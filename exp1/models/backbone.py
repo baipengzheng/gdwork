@@ -75,16 +75,15 @@ class backbone(nn.Module):
         inputs: 可以是 processor 返回的 dict（含 pixel_values）或直接的 image tensor (B,C,H,W)
         返回: list 每个 backbone 的 feats_dict（其中 feat tensors 已被 detach().cpu() 以减小 GPU 占用）
         """
-        print('inputs', inputs['pixel_values'].shape)
+        if isinstance(inputs, torch.Tensor):
+            inputs = {'pixel_values': inputs}
+        # print('inputs', inputs.shape)
         all_feats = []  # 存储所有主干的特征
         # 把所有 tensor 移到 self.device（non_blocking 当 DataLoader pin_memory=True 时有用）
-        inputs = {k: (v.to(self.device, non_blocking=True) if isinstance(v, torch.Tensor) else v) for k, v in
-                  inputs.items()}
-
+        # inputs.to(self.device, non_blocking=True)
         for model, config_processor, freeze in zip(self.weight_list, self.config_list, self.freeze_flags):
             config = config_processor["config"]
             model.config.output_hidden_states = True
-
             # 若该 backbone 冻结则在 no_grad 下执行以节省内存
             if freeze:
                 with torch.no_grad():
@@ -98,7 +97,7 @@ class backbone(nn.Module):
             # 立即把大张量移到 CPU，减少 GPU 峰值占用
             for lvl in feats_dict.get("features", []):
                 if isinstance(lvl, torch.Tensor):
-                    lvl= lvl.detach().cpu()
+                    lvl = lvl.detach().cpu()
             if feats_dict.get("cls_token") is not None and isinstance(feats_dict["cls_token"], torch.Tensor):
                 feats_dict["cls_token"] = feats_dict["cls_token"].detach().cpu()
 
@@ -109,7 +108,7 @@ class backbone(nn.Module):
                 del output
                 torch.cuda.empty_cache()
             except Exception:
-                pass
+                print('use cpu no need to release empty_cache')
 
         return all_feats  # 返回所有主干的特征列表
 
@@ -251,7 +250,8 @@ def extract_vit_features(outputs, inputs, config, num_select: int = 4,
             L = hs.shape[1]
             Hp, Wp, has_cls = infer_grid_from_L(L)
             if not can_map_tokens(hs, Hp, Wp):
-                print(f"ERROR: cannot map tokens -> spatial for layer idx={idx}, L={L}, needed={Hp*Wp}. Skipping layer.")
+                print(
+                    f"ERROR: cannot map tokens -> spatial for layer idx={idx}, L={L}, needed={Hp * Wp}. Skipping layer.")
                 continue
             # safe mapping
             feat_map = tokens_to_map_safe(hs, Hp, Wp, drop_cls=has_cls)
@@ -259,7 +259,7 @@ def extract_vit_features(outputs, inputs, config, num_select: int = 4,
             continue
 
         # 其他类型跳过并打印信息
-        print(f"ERROR: hidden_states[{idx}] has unsupported type/ndim: {type(hs)} ndim={getattr(hs,'ndim',None)}")
+        print(f"ERROR: hidden_states[{idx}] has unsupported type/ndim: {type(hs)} ndim={getattr(hs, 'ndim', None)}")
 
     # 如果最终得到的 features 少于 num_select，使用最后一层的 4D 映射作为替代并 warning
     if len(features) < num_select:
@@ -276,11 +276,13 @@ def extract_vit_features(outputs, inputs, config, num_select: int = 4,
             Hp, Wp, has_cls = infer_grid_from_L(L)
             if can_map_tokens(last_hs, Hp, Wp):
                 last_map = tokens_to_map_safe(last_hs, Hp, Wp, drop_cls=has_cls)
-                print(f"WARNING: features collected {len(features)} < {num_select}, appending last token layer idx {last_idx} mapped to {Hp}x{Wp}")
+                print(
+                    f"WARNING: features collected {len(features)} < {num_select}, appending last token layer idx {last_idx} mapped to {Hp}x{Wp}")
                 while len(features) < num_select:
-                    features.append( last_map)
+                    features.append(last_map)
             else:
-                print(f"ERROR: cannot use last layer idx {last_idx} to pad features (L={L}, needed={Hp*Wp}). Returning collected features.")
+                print(
+                    f"ERROR: cannot use last layer idx {last_idx} to pad features (L={L}, needed={Hp * Wp}). Returning collected features.")
         else:
             print(f"ERROR: last hidden state idx {last_idx} unsupported, returning collected features.")
 
@@ -298,12 +300,12 @@ def extract_vit_features(outputs, inputs, config, num_select: int = 4,
                 cls_token = last_hs[:, 0, :].detach()
                 break
         if cls_token is None:
-            print("INFO: last_hidden_state does not appear to contain cls token for inferred grids; cls_token set to None")
+            print(
+                "INFO: last_hidden_state does not appear to contain cls token for inferred grids; cls_token set to None")
 
     # sel_idxs_final = [int(f["level_idx"]) for f in features][:num_select]
     # print(f"INFO: selected feature levels: {sel_idxs_final}")
     for fm in features:
-        
         print(f"  Selected feature , shape: {tuple(fm.shape) if isinstance(fm, torch.Tensor) else type(fm)}")
 
     return {"features": features[:num_select], "cls_token": cls_token}
@@ -341,7 +343,7 @@ if __name__ == "__main__":
     backbone_model = backbone(
         config_path=config_path,
         weight_path=weight_path,
-        is_freeze_backbone=[True],  # 冻结第一个主干
+        is_freeze_backbone=[False],  # 冻结第一个主干
         device=device
     )
     print("主干网络初始化完成")
@@ -354,8 +356,6 @@ if __name__ == "__main__":
     for param in backbone_model.weight_list[0].parameters():
         print(f"参数requires_grad: {param.requires_grad} (预期: False)")
         param_check_count += 1
-        if param_check_count >= 5:  # 只检查前5个参数
-            break
 
     # 预处理图像
     print("\n===== 开始图像预处理 =====")
@@ -368,21 +368,18 @@ if __name__ == "__main__":
     # 测试前向传播（冻结模式）
     print("\n===== 开始前向传播测试 =====")
     # 设置模型为评估模式（冻结时应使用eval模式）
-    backbone_model.eval()
+    backbone_model.train()
     print(f"模型模式: {'训练' if backbone_model.training else '评估'} (预期: 评估)")
 
-    # 冻结模式下不应计算梯度
-    with torch.no_grad():
-        print("开始特征提取...")
-        features = backbone_model(inputs)
-        print(f"特征提取完成，返回特征数量: {len(features)}")
+    print("开始特征提取...")
+    features = backbone_model(inputs['pixel_values'])
+    print(f"特征提取完成，返回特征数量: {len(features)}")
 
     # 详细打印特征结构
     print("\n===== 特征结构详细信息 =====")
     for i, feat_dict in enumerate(features):
         print(f"\n主干网络 {i + 1} 特征:")
         print(f"  特征图数量: {len(feat_dict['features'])}")
-        print(f"  选中的层索引: {feat_dict['selected_idxs']}")
         print(f"  是否包含cls token: {feat_dict['cls_token'] is not None}")
 
         if feat_dict['cls_token'] is not None:
@@ -391,25 +388,15 @@ if __name__ == "__main__":
         # 打印每个特征图的详细信息
         for j, feat in enumerate(feat_dict['features']):
             print(f"\n  特征图 {j + 1}:")
-            print(f"    层索引: {feat['level_idx']}")
-            print(f"    特征图形状: {feat['feat_map'].shape}")
-            print(f"    空间维度: Hp={feat['Hp']}, Wp={feat['Wp']}")
-            print(f"    数据类型: {feat['feat_map'].dtype}")
-            print(f"    设备位置: {feat['feat_map'].device}")
-
+            print(f"    特征图形状: {feat.shape}")
     # 验证梯度状态（冻结模式下不应有梯度）
     print("\n===== 梯度状态验证 =====")
-    # 尝试计算损失并反向传播（理论上不应产生梯度）
-    sample_feat = features[0]['features'][0]['feat_map']
+    # 尝试计算损失并反向传播
+    sample_feat = features[0]['features'][0]
     loss = sample_feat.mean()
     print(f"损失值: {loss.item()}")
-
-    try:
-        loss.backward()
-        print("反向传播执行完成")
-    except Exception as e:
-        print(f"反向传播过程中出现异常: {str(e)}")
-
+    loss.backward()
+    print("反向传播执行完成")
     # 检查是否有梯度（冻结模式下应无梯度）
     print("\n参数梯度检查:")
     has_grad = False

@@ -55,13 +55,15 @@ def get_args():
 def train_my_dataset(detect_root_dir, detect_csv_path, detect_pt, seg_root_dir, seg_pt, processor_path):
     cfg = get_args()
     # 包括检测和分割的数据集，先加载完整数据集然后按 90/10 划分为训练/验证
-    full_dataset = FeatureMapDataset(detect_root_dir=detect_root_dir,detect_csv_path=detect_csv_path,detect_pt=detect_pt,seg_root_dir=seg_root_dir,seg_pt=seg_pt,processor_path=processor_path,dataset_mode="seg",)
+    full_dataset = FeatureMapDataset(detect_root_dir=detect_root_dir, detect_csv_path=detect_csv_path,
+                                     detect_pt=detect_pt, seg_root_dir=seg_root_dir, seg_pt=seg_pt,
+                                     processor_path=processor_path, dataset_mode="seg", )
     sample = full_dataset[0]  # 取第一个样本
-    print('type(sample["image"]',type(sample["image"])) # mask
-    print('type(sample["mask"]',type(sample["mask"]))
-    print('sample["mask"].shape',sample["mask"].shape)
-    print('len(sample["featuresmap"])',len(sample["featuresmap"]))
-    print('len(sample["featuresmap"][0])',len(sample["featuresmap"][0]))
+    print('type(sample["images"]', type(sample["images"]))  # mask
+    print('type(sample["masks"]', type(sample["masks"]))
+    print('sample["masks"].shape', sample["masks"].shape)
+    print('len(sample["featuresmap"])', len(sample["featuresmap"]))
+    print('len(sample["featuresmap"][0])', len(sample["featuresmap"][0]))
     # return
     total_len = len(full_dataset)
     print("Full dataset length:", total_len)
@@ -105,7 +107,6 @@ def train_my_dataset(detect_root_dir, detect_csv_path, detect_pt, seg_root_dir, 
 
     seg_model = MaskFormer(cfg)
     seg_model.train(train_sampler, loader_train, loader_eval, cfg.TRAIN.EPOCH)
-
 
 
 def segmentation_test():

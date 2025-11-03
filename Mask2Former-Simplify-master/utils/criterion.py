@@ -246,6 +246,19 @@ class SetCriterion(nn.Module):
         """
         outputs_without_aux = {k: v for k, v in outputs.items() if k != "aux_outputs"}
         targets = self._get_targets(gt_masks)
+
+        # --- minimal: downsample target masks to prediction spatial size ---
+        pred_masks = outputs.get("pred_masks", None)
+        _, _, H_out, W_out = pred_masks.shape
+        device_out = pred_masks.device
+        for t in targets:
+            m = t.get("masks", None)
+            m = m.unsqueeze(1).float().to(device_out)          # (N,1,H,W)
+            if (m.shape[-2], m.shape[-1]) != (H_out, W_out):
+                m = F.interpolate(m, size=(H_out, W_out), mode="nearest")
+                t["masks"] = m.squeeze(1)                      # (N,H_out,W_out)
+        # --------------------------------------------------------------------
+
         # Retrieve the matching between the outputs of the last layer and the targets
         indices = self.matcher(outputs_without_aux, targets)
 

@@ -7,22 +7,11 @@
     <list default="true" id="8eb48c99-2173-487e-bb3b-b85b3c04ad62" name="Changes" comment="">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/Mask2Former-Simplify-master/configs/Base-segmention.yaml" beforeDir="false" afterPath="$PROJECT_DIR$/Mask2Former-Simplify-master/configs/Base-segmention.yaml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/Mask2Former-Simplify-master/configs/maskformer_nuimages.yaml" beforeDir="false" afterPath="$PROJECT_DIR$/Mask2Former-Simplify-master/configs/maskformer_nuimages.yaml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/Mask2Former-Simplify-master/main.py" beforeDir="false" afterPath="$PROJECT_DIR$/Mask2Former-Simplify-master/main.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/Mask2Former-Simplify-master/maskformer_train.py" beforeDir="false" afterPath="$PROJECT_DIR$/Mask2Former-Simplify-master/maskformer_train.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/Mask2Former-Simplify-master/modeling/MaskFormerModel.py" beforeDir="false" afterPath="$PROJECT_DIR$/Mask2Former-Simplify-master/modeling/MaskFormerModel.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/Mask2Former-Simplify-master/modeling/backbone/swin.py" beforeDir="false" afterPath="$PROJECT_DIR$/Mask2Former-Simplify-master/modeling/backbone/swin.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/Mask2Former-Simplify-master/modeling/pixel_decoder/msdeformattn.py" beforeDir="false" afterPath="$PROJECT_DIR$/Mask2Former-Simplify-master/modeling/pixel_decoder/msdeformattn.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/Mask2Former-Simplify-master/utils/criterion.py" beforeDir="false" afterPath="$PROJECT_DIR$/Mask2Former-Simplify-master/utils/criterion.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/Mask2Former-Simplify-master/utils/matcher.py" beforeDir="false" afterPath="$PROJECT_DIR$/Mask2Former-Simplify-master/utils/matcher.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/Mask2Former-Simplify-master/utils/misc.py" beforeDir="false" afterPath="$PROJECT_DIR$/Mask2Former-Simplify-master/utils/misc.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/exp1/data/detect_data/000000_task2.pt" beforeDir="false" afterPath="$PROJECT_DIR$/exp1/data/detect_data/000000_task2.pt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/exp1/data/detect_data/00000_rotate0_task1.pt" beforeDir="false" />
       <change beforePath="$PROJECT_DIR$/exp1/models/backbone.py" beforeDir="false" afterPath="$PROJECT_DIR$/exp1/models/backbone.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/exp1/models/one_stage_train.py" beforeDir="false" afterPath="$PROJECT_DIR$/exp1/models/one_stage_train.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/exp1/models/saved_features/000000_task2.pt" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/exp1/models/saved_features/00000_rotate0_task1.pt" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/exp1/models/test.py" beforeDir="false" afterPath="$PROJECT_DIR$/exp1/models/test.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/exp1/models/utils.py" beforeDir="false" afterPath="$PROJECT_DIR$/exp1/models/utils.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
@@ -201,9 +190,9 @@
     <recent_temporary>
       <list>
         <item itemvalue="Python.main" />
+        <item itemvalue="Python.backbone" />
         <item itemvalue="Python.one_stage_train" />
         <item itemvalue="Python.test" />
-        <item itemvalue="Python.backbone" />
         <item itemvalue="Python.train_small" />
       </list>
     </recent_temporary>
@@ -243,7 +232,9 @@
       <workItem from="1761374783982" duration="8724000" />
       <workItem from="1761448087780" duration="3420000" />
       <workItem from="1761461543334" duration="4941000" />
-      <workItem from="1761574529843" duration="496000" />
+      <workItem from="1761574529843" duration="647000" />
+      <workItem from="1761660165757" duration="2470000" />
+      <workItem from="1761834152750" duration="2238000" />
     </task>
     <servers />
   </component>
@@ -256,8 +247,8 @@
     <SUITE FILE_PATH="coverage/gdexp1$dataProcess.coverage" NAME="dataProcess Coverage Results" MODIFIED="1760107527974" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$/exp1/models" />
     <SUITE FILE_PATH="coverage/gdexp1$test.coverage" NAME="test Coverage Results" MODIFIED="1761230490545" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$/exp1/models" />
     <SUITE FILE_PATH="coverage/gdexp1$load.coverage" NAME="load Coverage Results" MODIFIED="1759721604892" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$/exp1" />
-    <SUITE FILE_PATH="coverage/gdexp1$backbone.coverage" NAME="backbone Coverage Results" MODIFIED="1760970949370" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$/exp1/models" />
-    <SUITE FILE_PATH="coverage/gdexp1$main.coverage" NAME="main Coverage Results" MODIFIED="1761574566142" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$/Mask2Former-Simplify-master" />
+    <SUITE FILE_PATH="coverage/gdexp1$backbone.coverage" NAME="backbone Coverage Results" MODIFIED="1761835282514" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$/exp1/models" />
+    <SUITE FILE_PATH="coverage/gdexp1$main.coverage" NAME="main Coverage Results" MODIFIED="1761836193346" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$/Mask2Former-Simplify-master" />
     <SUITE FILE_PATH="coverage/gdexp1$train_small.coverage" NAME="train_small Coverage Results" MODIFIED="1759563989944" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$/exp1" />
   </component>
 </project>

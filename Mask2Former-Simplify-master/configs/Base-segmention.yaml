@@ -1,6 +1,8 @@
 MODEL:
   BACKBONE: 
-    TYPE: 'cold' # 'resnet' or 'swin' new hot or cold
+    TYPE: 'hot' # 'resnet' or 'swin' new hot or cold
+    CONFIG_PATH: 'D:\study\graduation_work\gdexp1\exp1\weights'
+    WEIGHT_PATH: 'D:\study\graduation_work\gdexp1\exp1\weights\dinov3_convnext_tiny_pretrain_lvd1689m-21b726bb.pth'
   PRETRAINED_WEIGHTS: 
   IS_TRAINING: True 
   # old backbones config   

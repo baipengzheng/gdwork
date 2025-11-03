@@ -107,7 +107,7 @@ class MaskFormerModel(nn.Module):
                 'res4': Dict({'channel': 192, 'stride': 8}),
                 'res5': Dict({'channel': 96, 'stride': 4}),
             }
-            self.backbone = backbone(config_path=cfg.MODEL.config_path, weight_path=cfg.MODEL.weight_path,
+            self.backbone = backbone(config_path=[f'D:\study\graduation_work\gdexp1\exp1\weights'], weight_path=['D:\study\graduation_work\gdexp1\exp1\weights\dinov3_convnext_tiny_pretrain_lvd1689m-21b726bb.pth'],
                                      is_freeze_backbone=[False])
 
         elif model_type == 'cold':
@@ -167,21 +167,9 @@ class MaskFormerModel(nn.Module):
         flat = [t.view(-1) for t in toks]
         return torch.cat(flat, dim=0)
 
-    # def _fake_features_for_debug(self, device: torch.device) -> Dict[str, torch.Tensor]:
-    #     """Generate backbone-like feature maps (B,C,H,W) for quick debugging."""
-    #     # stride -> (H, W) assuming 224x224 input; adjust if needed
-    #     size_lookup = {4: (56, 56), 8: (28, 28), 16: (14, 14), 32: (7, 7)}
-    #     fake = {}
-    #     for name, spec in self.backbone_feature_shape.items():
-    #         channels = spec['channel']
-    #         stride = spec['stride']
-    #         H, W = size_lookup.get(stride, (14, 14))
-    #         fake[name] = torch.randn(1, channels, H, W, device=device)
-    #     return fake
-
     def forward(self, inputs):
+        device = next(self.parameters()).device
         if self.backbone is None:
-            device = next(self.parameters()).device
             features = inputs['featuresmap']
             inputs = inputs['image_tensor']
             features = self.fuse_backbone_features(features,device)
@@ -190,5 +178,13 @@ class MaskFormerModel(nn.Module):
         else:
             inputs = inputs['image_tensor']
             features = self.backbone(inputs)
+            features_item = []
+            for back in features:
+                features_item.append(back['features'])
+                # features_item.append(back['features'])
+            features = self.fuse_backbone_features(features_item, device)
+            for k, v in features.items():
+                print(k, v.shape)
+            
         outputs = self.sem_seg_head(features)
         return outputs

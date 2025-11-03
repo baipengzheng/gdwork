@@ -39,6 +39,7 @@ from dataset.NuImages import NuImages
 from Segmentation import Segmentation
 
 os.environ.setdefault("WANDB_MODE", "disabled")
+import torch.distributed as dist
 
 
 class MaskFormer():
@@ -164,6 +165,9 @@ class MaskFormer():
         self.scheduler = optim.lr_scheduler.ReduceLROnPlateau(self.optim, mode='max', factor=0.9, patience=10)
 
     def reduce_mean(self, tensor, nprocs):  # 用于平均所有gpu上的运行结果，比如loss
+        # 如果分布式未初始化，直接返回原tensor（不做all_reduce）
+        if not (dist.is_available() and dist.is_initialized()):
+            return tensor
         rt = tensor.clone()
         dist.all_reduce(rt, op=dist.ReduceOp.SUM)
         rt /= nprocs
@@ -179,13 +183,14 @@ class MaskFormer():
 
             train_loss = self.train_epoch(data_loader, epoch)
             evaluator_score = self.evaluate(eval_loder)
-            evaluator_samples = self.evaluate_sample()
+            #
+            # evaluator_samples = self.evaluate_sample()
             self.scheduler.step(evaluator_score)
             # self.summary_writer.add_scalar('val_dice_score', evaluator_score, epoch)
             wandb.log({
                 "evaluator_score": evaluator_score,
                 "train_loss": train_loss,
-                "samples": [wandb.Image(sample) for sample in evaluator_samples],
+                # "samples": [wandb.Image(sample) for sample in evaluator_samples],
             })
             if evaluator_score > max_score:
                 # 若评估分数大于 最大分数则更新
@@ -211,17 +216,16 @@ class MaskFormer():
         loss_mask_list = []
 
         for i, batch in enumerate(data_loader):
-            inputs = batch['image'].to(device=self.device, non_blocking=True)
+            inputs = batch['images'].to(device=self.device, non_blocking=True)
             print('input image shape', inputs.shape)
-
-            for feats in batch['featuresmap']:
-                for batch_idx in range(len(feats)):
-                    for featmap in feats[batch_idx]:
-                        featmap.to(self.device, non_blocking=True)
+            # for feats in batch['featuresmap']:
+            #     for batch_idx in range(len(feats)):
+            #         for featmap in feats[batch_idx]:
+            #             featmap.to(self.device, non_blocking=True)
             features = batch['featuresmap']
             print(type(inputs))
             print(inputs.shape)
-            targets = batch['mask']
+            targets = batch['masks']
             inputs = {'image_tensor': inputs, 'featuresmap': features}
             outputs = self.model(inputs)
             # targets 应该不用改 需要将outputs插值到outputs形状
@@ -252,9 +256,11 @@ class MaskFormer():
             self.model.zero_grad()
             self.criterion.zero_grad()
             loss.backward()
-            loss = self.reduce_mean(loss, dist.get_world_size())
+            # -------------------
+            world_size = dist.get_world_size() if dist.is_available() and dist.is_initialized() else 1
+            # -------------------
+            loss = self.reduce_mean(loss, world_size)
             self.optim.step()
-
             elapsed = int(time.time() - load_t0)
             eta = int(elapsed / (i + 1) * (len(data_loader) - (i + 1)))
             curent_lr = self.optim.param_groups[0]['lr']
@@ -274,7 +280,7 @@ class MaskFormer():
 
         for batch in eval_loder:
             inpurt_tensor = batch['images'].to(device=self.device, non_blocking=True)
-            gt_mask = batch['masks'][0]
+            gt_mask = batch['masks'][0] # targets = batch['mask']
 
             outputs = self.model(inpurt_tensor)
             mask_cls_results = outputs["pred_logits"]

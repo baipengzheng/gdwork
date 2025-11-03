@@ -337,8 +337,8 @@ class FeatureMapDataset(Dataset):
         if mask_tensor is None:
             Hp, Wp = int(image.shape[-2]), int(image.shape[-1])
             mask_tensor = torch.zeros((1, Hp, Wp), dtype=torch.int64)
-        # else:
-        #     mask_tensor = resize_mask_to_processor(mask_tensor, image)
+        else:
+            mask_tensor = resize_mask_to_processor(mask_tensor, image)
         # replace optional None fields with zero tensors (not None)
         if cls_token is None or cls_token == []:
             cls_token = torch.zeros((1,), dtype=torch.float32)
@@ -348,12 +348,13 @@ class FeatureMapDataset(Dataset):
             boxes_tensor = torch.zeros((0, 4), dtype=torch.float32)
 
         return {
-            "image": image['pixel_values'].squeeze(0),
+            "images": image['pixel_values'].squeeze(0),
             "task_type": task_type,
             # 双层列表
             "featuresmap": feature_maps,
             "cls_token": cls_token,
-            "mask": mask_tensor,
+            "masks": mask_tensor,
+            "labels": 1,
             "label": label,
             "box": boxes_tensor,
         }
@@ -378,6 +379,4 @@ def resize_mask_to_processor(mask_np: np.ndarray, proc_output: Dict[str, Any]) -
     mask_img = Image.fromarray(mask_arr.astype(np.uint8))
     mask_resized = mask_img.resize((Wp, Hp), resample=Image.NEAREST)
     mask_tensor = torch.from_numpy(np.array(mask_resized).astype(np.int64))
-    if mask_tensor.ndim == 2:
-        mask_tensor = mask_tensor.unsqueeze(0)  # (1, H, W)
     return mask_tensor
